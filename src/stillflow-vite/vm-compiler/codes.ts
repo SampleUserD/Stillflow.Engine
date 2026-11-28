@@ -12,7 +12,9 @@ export const enum Opcode {
   MOUNT_CALL,
   PATCH_CALL,
   CREATE_ANCHOR,
-  IF,
+  MOUNT_IF,
+  PATCH_IF,
+  READ_PROP,
   SET_EVENT,
   UPDATE_EVENT_DATA
 }

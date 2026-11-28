@@ -81,10 +81,6 @@ class BenchmarkApplicationController {
   public add(count: number = 1000) {
     const data = buildData(count)
 
-    for (let i = 0; i < count; i++) {
-      data[i].index = i
-    }
-
     this._view.items.attach(data)
     this._stillflow.commit()
   }
@@ -153,6 +149,8 @@ class BenchmarkApplicationController {
   }
 }
 
+const controller = new BenchmarkApplicationController()
+
 function BenchmarkApplicationHeader() {
   return (
     <div class="col-md-6">
@@ -164,26 +162,39 @@ function BenchmarkApplicationHeader() {
 function BenchmarkApplicationButton(text: string, id: string, handle: () => void) {
   return (
     <div class="col-sm-6 smallpad">
-      <button type="button" class="btn btn-primary btn-block" id={id} onclick={handle}>
+      <button type={"button" as const} class="btn btn-primary btn-block" id={id} onclick={handle}>
         {text}
       </button>
     </div>
   )
 }
 
-function BenchmarkApplicationTableRow(controller: BenchmarkApplicationController) {
+function on_select(_: MouseEvent, it: [number, BenchmarkApplicationController]) {
+  it[1].select(it[0])
+}
+
+function on_remove(_: MouseEvent, it: [number, BenchmarkApplicationController]) {
+  it[1].remove(it[0])
+}
+
+type ItemData = {
+  id: number,
+  label: string
+}
+
+function BenchmarkApplicationTableRow(item: ItemData, index: number) {
   return (
-    <tr class={controller.is_selected($it.index) ? "danger" : String()}>
+    <tr class={controller.is_selected(index) ? "danger" : String()}>
       <td class="col-md-1">
-        {$it.id}
+        {item.id}
       </td>
       <td class="col-md-4">
-        <a sf: click={[() => controller.select($it.index), $it] as const}>
-          {$it.label}
+        <a sf: click={[on_select, [index, controller]] as const}>
+          {item.label}
         </a>
       </td>
       <td class="col-md-1">
-        <a sf: click={[() => controller.remove($it.index), $it]}>
+        <a sf: click={[on_remove, [index, controller]] as const}>
           <span aria-hidden="true" class="glyphicon glyphicon-remove" />
         </a>
       </td>
@@ -192,19 +203,19 @@ function BenchmarkApplicationTableRow(controller: BenchmarkApplicationController
   )
 }
 
-function BenchmarkApplicationTable(controller: BenchmarkApplicationController) {
+function BenchmarkApplicationTable() {
   return (
     <table class="table table-hover table-striped test-data">
       <tbody>
         <for select={controller.items}>
-          <BenchmarkApplicationTableRow controller={controller} />
+          <BenchmarkApplicationTableRow item={$it} index={$index} />
         </for>
       </tbody>
     </table>
   )
 }
 
-function BenchmarkApplicationView(controller: BenchmarkApplicationController) {
+function BenchmarkApplicationView() {
   return (
     <div id="app" class="container">
       <div class="jumbotron">
@@ -228,11 +239,9 @@ function BenchmarkApplicationView(controller: BenchmarkApplicationController) {
   )
 }
 
-const controller = new BenchmarkApplicationController()
-
 const Fabric = $(<BenchmarkApplicationView controller={controller} />)
 
-const patch = Fabric(document.body, {})
+const patch = Fabric(document.body)
 
-controller.core.on(() => patch({}))
+controller.core.on(() => patch())
 controller.core.commit()

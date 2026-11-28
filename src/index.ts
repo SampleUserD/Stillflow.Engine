@@ -9,4 +9,5 @@ import operators from './stillflow/operators.js'
 
 export { delegate_event } from '@/stillflow-runtime/utilities/delegate-event.js'
 export { reconcile_list } from '@/stillflow-runtime/utilities/reconcile-list.js'
+export { reconcile_if } from '@/stillflow-runtime/utilities/reconcile-if.js'
 export { operators, collections, runtime, core, utilities }

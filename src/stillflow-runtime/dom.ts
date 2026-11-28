@@ -1,4 +1,4 @@
-export type EntryPoint<V> = (root: HTMLElement, context: V) => (context: V) => void
+export type EntryPoint<V> = (root: HTMLElement) => () => void
 
 export function $<V>(_: any): EntryPoint<V> {
   return () => () => { }

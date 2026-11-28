@@ -1,11 +1,14 @@
 import { Fabric } from "@/stillflow-vite/vm-compiler/fabric"
-import { DelegatedEvent, ExpressionNode, ForNode, StillflowNode, TextNode } from "@/stillflow-vite/vm-compiler/nodes"
+import { DelegatedEvent, ExpressionNode, ForNode, IfNode, StillflowNode, TextNode } from "@/stillflow-vite/vm-compiler/nodes"
 import { Component } from "@/stillflow-vite/vm-abstract/vm.target"
 import { types, generate, traverse } from "@babel/core"
 
 export interface ComponentIR {
   readonly name: string
-  readonly params: readonly string[]
+  readonly params: {
+    readonly ids: readonly string[],
+    readonly defaults: Record<string, string>
+  }
   readonly body: StillflowNode
 }
 
@@ -14,10 +17,16 @@ export interface TransformResult {
   readonly components: Map<string, ComponentIR>
 }
 
+type FirstChildHook = (node: types.JSXElement, dynamics: Record<string, ExpressionNode>, children: StillflowNode[]) => StillflowNode
+
+type SiblingHook = (previous: StillflowNode | undefined, properties: Record<string, ExpressionNode>, children: StillflowNode[]) => void
+
 export function transform(node: types.Node, raw_components: Map<string, Component>): TransformResult {
-  const RESERVED: Record<string, (statics: Record<string, string>, dynamics: Record<string, ExpressionNode>, children: StillflowNode[]) => StillflowNode> = {
-    'for': transform_for
+  const RESERVED: Record<string, FirstChildHook> = {
+    'for': transform_for,
+    'if': transform_if
   }
+
   const DYNAMIC_TABLE: Record<string, string> = {
     'class': 'className'
   }
@@ -26,6 +35,36 @@ export function transform(node: types.Node, raw_components: Map<string, Componen
     'String', 'Number', 'Boolean', 'Array', 'Object', 'Math', 'JSON', 'Date', 'RegExp', 'Map', 'Set',
     'console', 'window', 'document', 'undefined', 'NaN', 'Infinity', 'isNaN', 'parseInt', 'parseFloat'
   ])
+
+  const CONTINUATIONS: Record<string, SiblingHook> = {
+    elif(previous, properties, children) {
+      if (previous === undefined || previous.kind !== 'If') {
+        throw new Error(`<elif> must immediately follow an <if> or an <elif> tag`)
+      }
+
+      if (previous.branches.at(-1)?.condition === undefined) {
+        throw new Error(`Unexpected <elif> after <else> `)
+      }
+
+      if ('condition' in properties === false) {
+        throw new Error(`<elif> must contain a "condition" attribute`)
+      }
+
+      previous.branches.push({ condition: properties['condition'], children })
+    },
+
+    else(previous, properties, children) {
+      if (!previous || previous.kind !== 'If') {
+        throw new Error(`<else> must immediately follow an <if> or <elif> tag`)
+      }
+
+      if (previous.branches.at(-1)?.condition === undefined) {
+        throw new Error(`Duplicate <else> for the same <if>`)
+      }
+
+      previous.branches.push({ children })
+    }
+  }
 
   function map_dynamic_property(name: string): string {
     if (name in DYNAMIC_TABLE) {
@@ -57,19 +96,19 @@ export function transform(node: types.Node, raw_components: Map<string, Componen
     return node
   }
 
-  function visit(node: types.Node, env: Record<string, ExpressionNode> = {}): StillflowNode | null {
+  function visit(node: types.Node): StillflowNode | null {
     if (types.isJSXText(node) || types.isJSXExpressionContainer(node)) {
-      return transform_text(node, env)
+      return transform_text(node)
     }
 
     if (types.isJSXElement(node)) {
-      return transform_element(node, env)
+      return transform_element(node)
     }
 
     throw new Error(`Undefined node ${node.type} at ${node.loc.filename} ${node.loc.start.line}:${node.loc.start.column}`)
   }
 
-  function transform_expression_node(node: types.Expression, env: Record<string, ExpressionNode>): ExpressionNode {
+  function transform_expression_node(node: types.Expression): ExpressionNode {
     const refs = new Set<string>()
     const expression = node
 
@@ -95,13 +134,7 @@ export function transform(node: types.Node, raw_components: Map<string, Componen
           return
         }
 
-        if (name in env) {
-          for (const ref of env[name].refs) {
-            refs.add(ref)
-          }
-        } else {
-          refs.add(name)
-        }
+        refs.add(name)
       }
     })
 
@@ -110,17 +143,17 @@ export function transform(node: types.Node, raw_components: Map<string, Componen
     return Fabric.expression(code, Array.from(refs))
   }
 
-  function transform_expression(node: types.JSXExpressionContainer, env: Record<string, ExpressionNode>): ExpressionNode {
+  function transform_expression(node: types.JSXExpressionContainer): ExpressionNode {
     const expression = node.expression
 
     if (types.isJSXEmptyExpression(expression)) {
       throw new Error(`We do not support JSX empty expressions at ${expression.loc.filename} ${expression.loc.start.line}:${expression.loc.start.column}`)
     }
 
-    return transform_expression_node(expression, env)
+    return transform_expression_node(expression)
   }
 
-  function transform_text(node: types.JSXText | types.JSXExpressionContainer, env: Record<string, ExpressionNode>): TextNode {
+  function transform_text(node: types.JSXText | types.JSXExpressionContainer): TextNode {
     if (types.isJSXText(node)) {
       const value = node.value.trim()
 
@@ -130,17 +163,13 @@ export function transform(node: types.Node, raw_components: Map<string, Componen
     }
 
     if (types.isJSXExpressionContainer(node)) {
-      return Fabric.text(transform_expression(node, env))
+      return Fabric.text(transform_expression(node))
     }
 
     return null
   }
 
-  function transform_if(_: Record<string, string>, dynamics: Record<string, ExpressionNode>, children: StillflowNode[]) {
-
-  }
-
-  function transform_for(_: Record<string, string>, dynamics: Record<string, ExpressionNode>, children: StillflowNode[]): ForNode {
+  function transform_for(_: types.JSXElement, dynamics: Record<string, ExpressionNode>, children: StillflowNode[]): ForNode {
     if ('select' in dynamics === false) {
       throw new Error(`For expression should contain select attribute`)
     }
@@ -154,11 +183,18 @@ export function transform(node: types.Node, raw_components: Map<string, Componen
     return Fabric.for(select, '$it', '$index', children)
   }
 
-  function transform_element(node: types.JSXElement, env: Record<string, ExpressionNode>): StillflowNode {
+  function transform_if(_: types.JSXElement, dynamics: Record<string, ExpressionNode>, children: StillflowNode[]): IfNode {
+    if ('condition' in dynamics === false) {
+      throw new Error(`<if> must contain a "condition" attribute`)
+    }
+
+    return Fabric.if([{ condition: dynamics['condition'], children }])
+  }
+
+  function parse_element_parts(node: types.JSXElement) {
     const statics: Record<string, string> = {}
     const dynamics: Record<string, ExpressionNode> = {}
     const events: Record<string, DelegatedEvent> = {}
-    const children: StillflowNode[] = []
 
     const tag = get_name(node.openingElement.name)
     const attributes = node.openingElement.attributes
@@ -197,11 +233,11 @@ export function transform(node: types.Node, raw_components: Map<string, Componen
           }
 
           events[event_name] = {
-            handler: transform_expression_node(expression.elements[0], env),
-            data: transform_expression_node(expression.elements[1], env)
+            handler: transform_expression_node(expression.elements[0]),
+            data: transform_expression_node(expression.elements[1])
           }
         } else {
-          dynamics[map_dynamic_property(name)] = transform_expression(value, env)
+          dynamics[map_dynamic_property(name)] = transform_expression(value)
         }
       }
 
@@ -210,16 +246,56 @@ export function transform(node: types.Node, raw_components: Map<string, Componen
       }
     }
 
+    return {
+      tag,
+      statics,
+      dynamics,
+      events
+    }
+  }
+
+  function parse_element_children(node: types.JSXElement, hook: (child: types.JSXElement, children: StillflowNode[]) => boolean): StillflowNode[] {
+    const children: StillflowNode[] = []
+
     for (const child of node.children) {
-      const transformed_child = visit(child, env)
+      if (types.isJSXElement(child)) {
+        const skip = hook(child, children)
+
+        if (skip) {
+          continue
+        }
+      }
+
+      const transformed_child = visit(child)
 
       if (transformed_child !== null) {
         children.push(transformed_child)
       }
     }
 
+    return children
+  }
+
+  function transform_element(node: types.JSXElement): StillflowNode {
+    const { statics, dynamics, tag, events } = parse_element_parts(node)
+
+    const children = parse_element_children(node, function child_hook(child, children) {
+      const child_tag = get_name(child.openingElement.name)
+
+      if (child_tag in CONTINUATIONS) {
+        const { dynamics } = parse_element_parts(child)
+        const branch_children = parse_element_children(child, child_hook)
+
+        CONTINUATIONS[child_tag](children.at(-1), dynamics, branch_children)
+
+        return true
+      }
+
+      return false
+    })
+
     if (tag in RESERVED) {
-      return RESERVED[tag](statics, dynamics, children)
+      return RESERVED[tag](node, dynamics, children)
     }
 
     if (raw_components.has(tag)) {
@@ -230,12 +306,13 @@ export function transform(node: types.Node, raw_components: Map<string, Componen
   }
 
   const root = visit(node)!
+
   const components = new Map<string, ComponentIR>()
 
   for (const [name, component] of raw_components) {
     components.set(name, {
       name,
-      params: component.parameters.map(p => p.name),
+      params: component.parameters,
       body: visit(component.body)!
     })
   }

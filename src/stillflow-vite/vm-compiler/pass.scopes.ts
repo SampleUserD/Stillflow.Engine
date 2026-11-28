@@ -2,6 +2,7 @@ import { StillflowNode } from "@/stillflow-vite/vm-compiler/nodes"
 
 export class SymbolScope {
   private _locals = new Set<string>()
+  private _uses = new Set<string>()
 
   public constructor(public readonly parent: SymbolScope | null = null) { }
 
@@ -9,16 +10,41 @@ export class SymbolScope {
     this._locals.add(name)
   }
 
+  public has_own(name: string): boolean {
+    return this._locals.has(name)
+  }
+
   public is_captured(name: string): boolean {
     if (this._locals.has(name)) {
       return false
     }
 
+    if (this.parent === null || this.parent.parent === null) {
+      return false
+    }
+
+    if (this.parent.has_own(name)) {
+      return true
+    }
+
+    return this.parent.is_captured(name)
+  }
+
+  public mark_used(name: string): boolean {
+    if (this._locals.has(name)) {
+      this._uses.add(name)
+      return true
+    }
+
     if (this.parent !== null) {
-      return this.parent.has(name)
+      return this.parent.mark_used(name)
     }
 
     return false
+  }
+
+  public is_used(name: string): boolean {
+    return this._uses.has(name)
   }
 
   public has(name: string): boolean {
@@ -40,6 +66,8 @@ export function resolve_scopes(node: StillflowNode, scope: SymbolScope): Set<str
   switch (node.kind) {
     case 'Expression': {
       for (const ref of node.refs) {
+        scope.mark_used(ref)
+
         if (scope.is_captured(ref)) {
           captures.add(ref)
         }
@@ -116,6 +144,26 @@ export function resolve_scopes(node: StillflowNode, scope: SymbolScope): Set<str
       for (const expression of Object.values(node.properties)) {
         for (const capture of resolve_scopes(expression, scope)) {
           captures.add(capture)
+        }
+      }
+
+      break
+    }
+
+    case 'If': {
+      const locals = new SymbolScope(scope)
+
+      for (const branch of node.branches) {
+        if (branch.condition !== undefined) {
+          for (const capture of resolve_scopes(branch.condition, locals)) {
+            captures.add(capture)
+          }
+        }
+
+        for (const child of branch.children) {
+          for (const capture of resolve_scopes(child, locals)) {
+            captures.add(capture)
+          }
         }
       }
 

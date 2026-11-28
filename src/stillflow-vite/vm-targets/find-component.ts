@@ -1,5 +1,5 @@
 import { Component } from "@/stillflow-vite/vm-abstract/vm.target"
-import { get_return_argument } from "@/stillflow-vite/vm-targets/collect-components"
+import { filter_parameters, get_return_argument } from "@/stillflow-vite/vm-targets/collect-components"
 import { types } from "@babel/core"
 
 export function find_component(ast: types.File, name: string, filename: string): Component | null {
@@ -22,7 +22,7 @@ export function find_component(ast: types.File, name: string, filename: string):
           if (types.isJSXElement(argument)) {
             result = {
               node: declaration,
-              parameters: declaration.params.filter(types.isIdentifier),
+              parameters: filter_parameters(declaration.params),
               body: argument,
               filename,
               scope: null
@@ -35,7 +35,7 @@ export function find_component(ast: types.File, name: string, filename: string):
         if (types.isJSXElement(argument)) {
           result = {
             node: declaration,
-            parameters: declaration.params.filter(types.isIdentifier),
+            parameters: filter_parameters(declaration.params),
             body: argument,
             filename,
             scope: null
@@ -56,7 +56,7 @@ export function find_component(ast: types.File, name: string, filename: string):
           if (types.isJSXElement(argument)) {
             result = {
               node: declaration,
-              parameters: declaration.params.filter(types.isIdentifier),
+              parameters: filter_parameters(declaration.params),
               body: argument,
               filename,
               scope: null
@@ -85,7 +85,7 @@ export function find_component(ast: types.File, name: string, filename: string):
                 if (types.isJSXElement(argument)) {
                   result = {
                     node: init,
-                    parameters: init.params.filter(types.isIdentifier),
+                    parameters: filter_parameters(init.params),
                     body: argument,
                     filename,
                     scope: null

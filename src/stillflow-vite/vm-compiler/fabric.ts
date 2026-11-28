@@ -1,4 +1,4 @@
-import { CallNode, DelegatedEvent, ElementNode, ExpressionNode, ForNode, StillflowNode, TextNode, create_empty_meta } from "@/stillflow-vite/vm-compiler/nodes"
+import { CallNode, DelegatedEvent, ElementNode, ExpressionNode, ForNode, IfBranch, IfNode, StillflowNode, TextNode, create_empty_meta } from "@/stillflow-vite/vm-compiler/nodes"
 
 export class Fabric {
   public static expression(code: string, refs: string[]): ExpressionNode {
@@ -58,6 +58,14 @@ export class Fabric {
       kind: 'Call',
       component_name,
       properties,
+      meta: create_empty_meta()
+    }
+  }
+
+  public static if(branches: IfBranch[]): IfNode {
+    return {
+      kind: 'If',
+      branches,
       meta: create_empty_meta()
     }
   }

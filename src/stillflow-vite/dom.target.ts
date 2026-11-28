@@ -17,12 +17,6 @@ export const target_dom: Target = {
 
     const root_chunk = lowered.chunks[lowered.root_chunk_id]
 
-    const prologue = emit_dirty_prologue(root_chunk.captures, (name, bit) => {
-      return `if ($next !== undefined) { $it = $next; __dirty |= ${bit}; }`
-    })
-
-    const dirty_prologue = template.statements.ast(prologue.join('\n'))
-
     const root_slots = root_chunk.root_slots
 
     for (const slot of root_slots) {
@@ -43,11 +37,8 @@ export const target_dom: Target = {
 
     const patch_site = types.functionDeclaration(
       types.identifier('__patch'),
-      [types.identifier('$next')],
-      types.blockStatement([
-        ...dirty_prologue,
-        ...patch_code
-      ])
+      [],
+      types.blockStatement(patch_code)
     )
 
     return {
@@ -60,6 +51,10 @@ export const target_dom: Target = {
           types.importSpecifier(
             types.identifier('delegate_event'),
             types.identifier('delegate_event')
+          ),
+          types.importSpecifier(
+            types.identifier('reconcile_if'),
+            types.identifier('reconcile_if')
           )
         ],
           types.stringLiteral('stillflow.engine')

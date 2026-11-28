@@ -63,5 +63,33 @@ export function analyze_tree(node: StillflowNode): AnalysisMeta {
 
       return node.meta.analysis
     }
+
+    case 'If': {
+      for (const branch of node.branches) {
+        if (branch.condition !== undefined) {
+          branch.condition.meta.analysis = {
+            is_dynamic: true,
+            has_child_chunks: true,
+            dirty_mask: 0
+          }
+        }
+
+        for (const child of branch.children) {
+          child.meta.analysis = {
+            is_dynamic: true,
+            has_child_chunks: true,
+            dirty_mask: 0
+          }
+        }
+      }
+
+      node.meta.analysis = {
+        is_dynamic: true,
+        has_child_chunks: true,
+        dirty_mask: 0
+      }
+
+      return node.meta.analysis
+    }
   }
 }

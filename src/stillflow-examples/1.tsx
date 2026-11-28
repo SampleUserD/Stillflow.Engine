@@ -1,8 +1,6 @@
 import { collections, runtime } from "stillflow.engine"
 
-const { dom, $, $it, $index, $parent } = runtime
-
-const { div, em, strong } = dom
+const { $, $it, $index, $parent } = runtime
 
 type CategoryData = {
   title: string
@@ -17,7 +15,7 @@ type GroupData = {
 // Компонент A: рендерит списки групп (Компонент B)
 function Category(props: { it: CategoryData }) {
   return (
-    <div className="category">
+    <div class="category">
       <strong>{props.it.title}</strong>
       <div>
         <for select={props.it.groups || createFlushable()}>
@@ -31,7 +29,7 @@ function Category(props: { it: CategoryData }) {
 // Компонент B: замыкает цикл, снова рендеря Компонент A
 function SubGroup(props: { it: GroupData }) {
   return (
-    <div className="group" style="margin-left: 16px">
+    <div class="group">
       <em>{props.it.label}</em>
       <div>
         <for select={props.it.subcategories || createFlushable()}>
@@ -83,7 +81,6 @@ root_category.groups.add(group_b1)
 
 // Компиляция и запуск
 const Fabric = $(<Category it={root_category} />)
-const { app, root } = Fabric(root_category)
+const patch = Fabric(document.body)
 
-document.body.appendChild(root)
-app(root_category)
+patch()

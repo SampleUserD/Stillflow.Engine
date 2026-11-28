@@ -33,6 +33,14 @@ export function generate_dom(builder: BytecodeBuilder): GeneratedCode {
   const emitted_for_chunks = new Set<ChunkId>()
   const emitted_component_chunks = new Set<ChunkId>()
 
+  function wrap_dirty(expression: string, mask: number): string {
+    if (mask === -1) {
+      return expression
+    }
+
+    return `if (__dirty & ${mask}) ${expression}`
+  }
+
   function dom_ref(slot: number) {
     return builder.is_controller_slot[slot] ? `__s${slot}.element` : `__s${slot}`
   }
@@ -82,7 +90,7 @@ export function generate_dom(builder: BytecodeBuilder): GeneratedCode {
           const expression = interner.get(stream[pointer++] as InternId)
           const property_mask = stream[pointer++]
 
-          lines.push(`if(__dirty & ${property_mask}) __s${slot}.${key} = ${expression};`)
+          lines.push(wrap_dirty(`__s${slot}.${key} = ${expression};`, property_mask))
 
           break
         }
@@ -110,7 +118,7 @@ export function generate_dom(builder: BytecodeBuilder): GeneratedCode {
           const slot = stream[pointer++]
           const mask = stream[pointer++]
 
-          lines.push(`if (__dirty & ${mask}) __s${slot}.data = ${expression};`)
+          lines.push(wrap_dirty(`__s${slot}.data = ${expression};`, mask))
 
           break
         }
@@ -186,9 +194,9 @@ export function generate_dom(builder: BytecodeBuilder): GeneratedCode {
           }
 
           if (parent_slot !== -1) {
-            lines.push(`const __s${call_slot} = __comp_${component_name}(${dom_ref(parent_slot)}, { ${property_pairs.join(', ')} }, $it)`)
+            lines.push(`const __s${call_slot} = __comp_${component_name}(${dom_ref(parent_slot)}, { ${property_pairs.join(', ')} })`)
           } else {
-            lines.push(`const __s${call_slot} = __comp_${component_name}(null, { ${property_pairs.join(', ')} }, $it)`)
+            lines.push(`const __s${call_slot} = __comp_${component_name}(null, { ${property_pairs.join(', ')} })`)
           }
 
           break
@@ -208,7 +216,7 @@ export function generate_dom(builder: BytecodeBuilder): GeneratedCode {
             property_pairs.push(`${JSON.stringify(key)}: ${expression}`)
           }
 
-          lines.push(`if (__dirty & ${call_mask}) __s${call_slot}.patch({ ${property_pairs.join(', ')} }, $it)`)
+          lines.push(wrap_dirty(`__s${call_slot}.patch({ ${property_pairs.join(', ')} })`, call_mask))
 
           break
         }
@@ -232,7 +240,124 @@ export function generate_dom(builder: BytecodeBuilder): GeneratedCode {
           const data = interner.get(stream[pointer++] as InternId)
           const data_mask = stream[pointer++]
 
-          lines.push(`if(__dirty & ${data_mask}) { ${dom_ref(slot)}.$$${key}_data = ${data}; }`)
+          lines.push(wrap_dirty(`${dom_ref(slot)}.$$${key}_data = ${data};`, data_mask))
+
+          break
+        }
+
+        case Opcode.CREATE_ANCHOR: {
+          const anchor_slot = stream[pointer++]
+
+          lines.push(`const __s${anchor_slot} = document.createComment("");`)
+
+          break
+        }
+
+        case Opcode.PATCH_IF: {
+          const anchor_slot = stream[pointer++]
+          const branch_count = stream[pointer++]
+
+          const branches: { condition_id: number, chunk_id: ChunkId }[] = []
+
+          for (let index = 0; index < branch_count; index++) {
+            const condition_id = stream[pointer++]
+            const chunk_id = stream[pointer++] as ChunkId
+
+            branches.push({ condition_id, chunk_id })
+          }
+
+          const capture_count = stream[pointer++]
+          const captures_names: string[] = []
+
+          for (let index = 0; index < capture_count; index++) {
+            captures_names.push(interner.get(stream[pointer++] as InternId))
+          }
+
+          const mask = stream[pointer++]
+
+          let active_expression = '-1'
+
+          for (let index = branches.length - 1; index >= 0; index--) {
+            const branch = branches[index]
+
+            if (branch.condition_id === -1) {
+              active_expression = `${index}`
+            } else {
+              const condition_code = interner.get(branch.condition_id as InternId)
+
+              active_expression = `(${condition_code}) ? ${index} : ${active_expression}`
+            }
+          }
+
+          const args = captures_names.join(', ')
+
+          const factories_code = `[${branches.map(branch => `() => __if_${branch.chunk_id}(${args})`)}]`
+
+          const dirty_argument = '__dirty'
+
+          const call_code = `reconcile_if(__s${anchor_slot}, ${active_expression}, ${factories_code}, ${dirty_argument})`
+
+          lines.push(wrap_dirty(call_code, mask))
+
+          break
+        }
+
+        case Opcode.MOUNT_IF: {
+          const anchor_slot = stream[pointer++]
+          const branch_count = stream[pointer++]
+
+          const branches: { condition_id: number, chunk_id: ChunkId }[] = []
+
+          for (let index = 0; index < branch_count; index++) {
+            const condition_id = stream[pointer++]
+            const chunk_id = stream[pointer++] as ChunkId
+
+            branches.push({ condition_id, chunk_id })
+          }
+
+          const capture_count = stream[pointer++]
+          const captures_names: string[] = []
+
+          for (let index = 0; index < capture_count; index++) {
+            captures_names.push(interner.get(stream[pointer++] as InternId))
+          }
+
+          for (const branch of branches) {
+            emit_if_branch_function(builder.chunks[branch.chunk_id], interner)
+          }
+
+          let active_expression = '-1'
+
+          for (let index = branches.length - 1; index >= 0; index--) {
+            const branch = branches[index]
+
+            if (branch.condition_id === -1) {
+              active_expression = `${index}`
+            } else {
+              const condition_code = interner.get(branch.condition_id as InternId)
+
+              active_expression = `(${condition_code}) ? ${index} : ${active_expression}`
+            }
+          }
+
+          const args = captures_names.join(', ')
+
+          const factories_code = `[${branches.map(branch => `() => __if_${branch.chunk_id}(${args})`)}]`
+
+          const dirty_argument = '-1'
+
+          const call_code = `reconcile_if(__s${anchor_slot}, ${active_expression}, ${factories_code}, ${dirty_argument})`
+
+          lines.push(call_code)
+
+          break
+        }
+
+        case Opcode.READ_PROP: {
+          const name = interner.get(stream[pointer++] as InternId)
+          const value = interner.get(stream[pointer++] as InternId)
+
+          lines.push(`let ${name} = $props.${name} === undefined ? (${value}) : $props.${name};`)
 
           break
         }
@@ -248,10 +373,6 @@ export function generate_dom(builder: BytecodeBuilder): GeneratedCode {
 
     const params = ['$parent', '$items', ...body_chunk.captures].join(', ')
 
-    const prologue = emit_dirty_prologue(body_chunk.captures, (name, bit) => {
-      return `if ($next !== undefined) { $it = $next; __dirty |= ${bit}; }`
-    })
-
     const capture_bindings =
       body_chunk.captures.length > 0
         ? `let ${body_chunk.captures.map(capture => `__cap_${capture} = ${capture}`).join(', ')};`
@@ -265,12 +386,35 @@ export function generate_dom(builder: BytecodeBuilder): GeneratedCode {
 
           return {
             element: ${dom_ref(root_item_slot)},
-            patch($next) {
-              ${prologue.join('\n     ')}
+            patch() {
+              let __dirty = 1;
+
               ${patch_body.join('\n     ')}
             }
           }
         });
+      }
+    `.trim()
+
+    module_code.push(code)
+  }
+
+  function emit_if_branch_function(chunk: BytecodeChunk, interner: Interner<string>): void {
+    const mount_body = emit_stream(chunk.mount, interner)
+    const patch_body = emit_stream(chunk.patch, interner)
+
+    const elements_array = `[${chunk.root_slots.map(slot => dom_ref(slot)).join(', ')}]`
+    const params = chunk.captures.join(', ')
+
+    const code = `
+      function __if_${chunk.id}(${params}) {
+        ${mount_body.join('\n   ')}
+        return {
+          elements: ${elements_array},
+          patch(__dirty) {
+            ${patch_body.join('\n       ')}
+          }
+        }
       }
     `.trim()
 
@@ -282,7 +426,7 @@ export function generate_dom(builder: BytecodeBuilder): GeneratedCode {
       throw new Error(`Chunk #${target_chunk.id} ("${component_name}") has multiple DOM roots`)
     }
 
-    const params = ['$parent', '$props', '$it']
+    const params = ['$parent', '$props']
 
     const captures = target_chunk.captures.filter(name => params.includes(name) === false)
 
@@ -294,13 +438,7 @@ export function generate_dom(builder: BytecodeBuilder): GeneratedCode {
 
     const properties_init = has_properties ? `let { ${properties_list} } = $props;` : String()
 
-    const dirty_prologue = emit_dirty_prologue(target_chunk.captures, (name, bit) => {
-      if (params.includes(name)) {
-        return `if ($next !== undefined) { $it = $next; __dirty |= ${bit}; }`
-      } else {
-        return `if (${name} !== $props.${name}) { ${name} = $props.${name}; __dirty |= ${bit}; }`
-      }
-    })
+    const dirty_prologue = emit_dirty_prologue(target_chunk.captures, (name, bit) => `if (${name} !== $props.${name}) { ${name} = $props.${name}; __dirty |= ${bit}; }`)
 
     const code = `
       function __comp_${component_name}(${params.join(', ')}) {
@@ -313,7 +451,7 @@ export function generate_dom(builder: BytecodeBuilder): GeneratedCode {
 
         return {
           element: ${dom_ref(target_chunk.root_slots[0])},
-          patch($props, $next) {
+          patch($props) {
             ${dirty_prologue.join('\n      ')}
             ${patch_body.join('\n      ')}
           }

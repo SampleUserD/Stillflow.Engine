@@ -1,4 +1,4 @@
-import { NodePath, PluginPass, Scope, types } from "@babel/core"
+import { NodePath, PluginPass, Scope, generate, types } from "@babel/core"
 
 import { Component } from "@/stillflow-vite/vm-abstract/vm.target"
 
@@ -10,6 +10,30 @@ function get_function_body(node: types.ArrowFunctionExpression | types.FunctionD
   }
 
   return [types.toBlock(body)]
+}
+
+export function filter_parameters(nodes: types.FunctionParameter[]): { ids: string[], defaults: Record<string, string> } {
+  const params: string[] = []
+  const defaults: Record<string, string> = {}
+
+  for (const param of nodes) {
+    if (types.isIdentifier(param)) {
+      params.push(param.name)
+    } else if (types.isAssignmentPattern(param)) {
+      if (types.isIdentifier(param.left)) {
+        defaults[param.left.name] = generate(param.right).code
+      } else {
+        throw new Error(`Identifier expected at ${param.loc.filename} ${param.loc.start.line}:${param.loc.start.column}`)
+      }
+    } else {
+      throw new Error(`Identifier or assignment pattern expected at ${param.loc.filename} ${param.loc.start.line}:${param.loc.start.column}`)
+    }
+  }
+
+  return {
+    ids: params,
+    defaults
+  }
 }
 
 export function get_return_argument(node: types.FunctionExpression | types.ArrowFunctionExpression | types.FunctionDeclaration): types.Node {
@@ -46,7 +70,7 @@ export function collect_components(program_path: NodePath<types.Program>, state:
 
       components.set(path.node.id!.name, {
         node: path.node,
-        parameters: path.node.params.filter(types.isIdentifier),
+        parameters: filter_parameters(path.node.params),
         body: argument,
         filename,
         scope: path.scope
@@ -72,7 +96,7 @@ export function collect_components(program_path: NodePath<types.Program>, state:
 
       components.set(path.node.id.name, {
         node: initializer,
-        parameters: initializer.params.filter(types.isIdentifier),
+        parameters: filter_parameters(initializer.params),
         body: argument,
         filename,
         scope: path.scope

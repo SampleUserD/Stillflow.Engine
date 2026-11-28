@@ -85,9 +85,19 @@ export interface CallNode extends BaseStillflowNode<'Call'> {
   readonly properties: Record<string, ExpressionNode>
 }
 
+export interface IfBranch {
+  readonly condition?: ExpressionNode
+  readonly children: StillflowNode[]
+}
+
+export interface IfNode extends BaseStillflowNode<'If'> {
+  readonly branches: IfBranch[]
+}
+
 export type StillflowNode =
   | ExpressionNode
   | ElementNode
   | TextNode
   | ForNode
   | CallNode
+  | IfNode

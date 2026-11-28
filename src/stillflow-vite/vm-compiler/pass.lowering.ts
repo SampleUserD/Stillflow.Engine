@@ -5,6 +5,7 @@ import { SlotId, StillflowNode, as_slot } from "@/stillflow-vite/vm-compiler/nod
 import { Opcode } from "@/stillflow-vite/vm-compiler/codes"
 
 export function lower_to_bytecode(transformed: TransformResult, scope: SymbolScope): BytecodeBuilder {
+
   const builder = new BytecodeBuilder()
 
   for (const name of transformed.components.keys()) {
@@ -15,7 +16,7 @@ export function lower_to_bytecode(transformed: TransformResult, scope: SymbolSco
   resolve_scopes(transformed.root, scope)
   analyze_tree(transformed.root)
 
-  const root_dirty = create_dirty_context(['$it'])
+  const root_dirty = create_dirty_context([])
 
   analyze_dirty(transformed.root, root_dirty)
 
@@ -27,18 +28,29 @@ export function lower_to_bytecode(transformed: TransformResult, scope: SymbolSco
     const component_chunk_id = builder.component_chunks.get(name)!
     const component_scope = new SymbolScope(scope)
 
-    for (const parameter of component.params) {
+    const params = [...component.params.ids, ...Object.keys(component.params.defaults)]
+
+    for (const parameter of params) {
       component_scope.declare(parameter)
     }
 
     resolve_scopes(component.body, component_scope)
     analyze_tree(component.body)
 
-    const dirty = create_dirty_context(['$it', ...component.params])
+    const params_dirty = create_dirty_context(params)
 
-    analyze_dirty(component.body, dirty)
+    analyze_dirty(component.body, params_dirty)
 
-    builder.fill_chunk(component_chunk_id, dirty.tracked_variables, () => lower_node(component.body, builder, undefined))
+    builder.fill_chunk(component_chunk_id, params_dirty.tracked_variables, () => {
+      for (const [key, code] of Object.entries(component.params.defaults)) {
+        const key_id = builder.intern(key)
+        const default_id = builder.intern(code)
+
+        builder.emit_mount(Opcode.READ_PROP, key_id, default_id)
+      }
+
+      return lower_node(component.body, builder, undefined)
+    })
   }
 
   return builder
@@ -203,6 +215,58 @@ function lower_node(node: StillflowNode, builder: BytecodeBuilder, parent_slot: 
       }
 
       return [call_slot]
+    }
+
+    case 'If': {
+      if (parent_slot === undefined) {
+        throw new Error(`"If"-node must have a parent contaienr "Element"-node`)
+      }
+
+      const captures = Array.from(node.meta.scope.captures)
+
+      const anchor_slot = builder.allocate_slot()
+
+      builder.emit_mount(Opcode.CREATE_ANCHOR, anchor_slot)
+      builder.emit_mount(Opcode.APPEND, parent_slot, anchor_slot)
+
+      const encoded_bracnhes: number[] = []
+
+      for (const branch of node.branches) {
+        const branch_chunk = builder.compile_subtree(captures, () => {
+          const slots: SlotId[] = []
+
+          for (const child of branch.children) {
+            for (const slot of lower_node(child, builder, undefined)) {
+              slots.push(slot)
+            }
+          }
+
+          return slots
+        })
+
+        const condition_id = branch.condition !== undefined ? builder.intern(branch.condition.code) : -1
+
+        encoded_bracnhes.push(condition_id, branch_chunk.id)
+      }
+
+      const capture_ids = captures.map(name => builder.intern(name))
+      const if_mask = node.meta.analysis.dirty_mask
+
+      const instructions = [
+        anchor_slot,
+        node.branches.length,
+        ...encoded_bracnhes,
+        capture_ids.length,
+        ...capture_ids
+      ]
+
+      builder.emit_mount(Opcode.MOUNT_IF, ...instructions)
+
+      if (if_mask !== 0) {
+        builder.emit_patch(Opcode.PATCH_IF, ...instructions, if_mask)
+      }
+
+      return []
     }
   }
 }

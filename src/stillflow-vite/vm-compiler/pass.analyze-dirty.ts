@@ -90,5 +90,22 @@ export function analyze_dirty(node: StillflowNode, dirty: DirtyContext): number 
 
       return dirty_mask
     }
+    case "If": {
+      let dirty_mask = 0
+
+      for (const branch of node.branches) {
+        if (branch.condition !== undefined) {
+          dirty_mask |= analyze_dirty(branch.condition, dirty)
+        }
+
+        for (const child of branch.children) {
+          dirty_mask |= analyze_dirty(child, dirty)
+        }
+      }
+
+      node.meta.analysis.dirty_mask = dirty_mask
+
+      return dirty_mask
+    }
   }
 }

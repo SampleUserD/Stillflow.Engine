@@ -37,7 +37,14 @@ declare global {
     interface IntrinsicElements extends HTMLTags {
       for: {
         select: Flushable<unknown>
-      }
+      },
+      if: {
+        condition: boolean
+      },
+      elif: {
+        condition: boolean
+      },
+      else: {}
     }
   }
 }

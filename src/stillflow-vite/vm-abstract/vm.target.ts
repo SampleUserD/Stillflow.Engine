@@ -2,7 +2,10 @@ import type { Scope, types } from "@babel/core"
 
 export type Component = {
   node: types.Node,
-  parameters: types.Identifier[],
+  parameters: {
+    ids: string[],
+    defaults: Record<string, string>
+  },
   body: types.JSXElement,
   filename: string,
   scope: Scope
