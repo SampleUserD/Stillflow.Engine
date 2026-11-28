@@ -20,10 +20,12 @@ export default defineConfig(({ mode }) => {
     return {
       plugins: [
         dts({
-          tsconfigPath: './tsconfig.json'
+          include: ['src'],
+          exclude: ['dist', 'node_modules', 'src/stillflow-examples']
         })
       ],
       build: {
+        emptyOutDir: true,
         minify: false,
         lib: {
           // Точка входа твоей библиотеки

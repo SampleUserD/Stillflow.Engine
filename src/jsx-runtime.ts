@@ -1,6 +1,10 @@
-import { Flushable } from '@/stillflow-collection/index'
+import type { Delta } from "@/stillflow-collection/abstract/collection.delta"
 
 declare global {
+  interface Selectable<T> {
+    flush(): Delta<T>
+  }
+
   namespace JSX {
     type AnyFunction = (...args: any[]) => any
 
@@ -36,7 +40,7 @@ declare global {
 
     interface IntrinsicElements extends HTMLTags {
       for: {
-        select: Flushable<unknown>
+        select: Selectable<unknown>
       },
       if: {
         condition: boolean

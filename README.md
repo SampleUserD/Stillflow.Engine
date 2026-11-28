@@ -2,10 +2,10 @@
 
 [![npm version](https://img.shields.io/npm/v/stillflow.engine)](https://www.npmjs.com/package/stillflow.engine)
 [![bundle size](https://img.shields.io/bundlephobia/minzip/stillflow.engine)](https://bundlephobia.com/package/stillflow.engine)
-[![dependencies](https://img.shields.io/depfu/dependencies/github/SampleUserD%2FStillflow.Engine)](https://npmgraph.js.org/?q=stillflow.engine)
+[![dependencies](https://shields.io)](https://npmgraph.js.org/?q=stillflow.engine)
 [![license](https://img.shields.io/npm/l/stillflow.engine)](./LICENSE)
 
-A headless, transaction-based UI engine with AOT compilation, designed for predictable performance and minimal memory overhead (~2.8 kB gzipped, zero runtime dependencies).
+A headless, transaction-based UI engine with AOT compilation, designed for predictable performance and minimal memory overhead (<3.5 kB gzipped, zero runtime dependencies).
 
 ---
 
@@ -56,10 +56,11 @@ export default defineConfig({
 ```
 
 ```json
-// tsconfig.json
 {
   "compilerOptions": {
+    "moduleResolution": "bundler",
     "jsx": "preserve",
+    "jsxImportSource": "stillflow.engine"
   }
 }
 ```
@@ -68,7 +69,72 @@ export default defineConfig({
 
 ## Quick Start
 
-Try Stillflow online in [CodeSandbox](https://codesandbox.io). For a complete Todo application implementation utilizing headless state, Fenwick tree collections, and AOT-compiled components, please refer to the full source code in the reference documentation.
+## Quick Start
+
+### 1. Basic Counter & Conditional Rendering
+
+Wrap your JSX tree in `$()` to compile it into direct DOM operations, and trigger updates explicitly via a commit function:
+
+```tsx
+import { \$ } from 'stillflow.engine'
+
+let count = 0
+
+const update = \$(document.body, (
+  <main>
+    <h1>Count: {count}</h1>
+    <if cond={count > 0}>
+      <p>Positive value</p>
+    </if>
+    <else>
+      <p>Zero or negative</p>
+    </else>
+    <button sf:click={() => { count++; update() }}>
+      Increment
+    </button>
+  </main>
+))
+```
+
+### 2. High-Speed Lists (`<for>`) & Zero-Closure Event Tuples
+
+Use `FlushableCollection` for $O(\log n)$ list operations and pass `[handler, item]` tuples to `sf.*` events to avoid per-row closure allocations:
+
+```tsx
+import { \$, FlushableCollection } from 'stillflow.engine'
+
+interface Task {
+  id: number
+  title: string
+}
+
+const tasks = new FlushableCollection<Task>()
+let next_id = 1
+
+const remove_task = (task: Task) => {
+  tasks.remove(task)
+  update()
+}
+
+const add_task = () => {
+  tasks.push({ id: next_id++, title: `Task #${next_id}` })
+  update()
+}
+
+const update = \$(document.body, (
+  <section>
+    <button sf:click={add_task}>Add Task</button>
+    <ul>
+      <for select={tasks}>
+        <li>
+          <span>{\$it.title}</span>
+          <button sf:click={[remove_task, \$it]}>×</button>
+        </li>
+      </for>
+    </ul>
+  </section>
+))
+```
 
 ---
 

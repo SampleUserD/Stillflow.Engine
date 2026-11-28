@@ -1,4 +1,4 @@
-import { LogicalIndex, PhysicalIndex } from "@/stillflow-collection/abstract/collection.index"
+import { LogicalIndex } from "@/stillflow-collection/abstract/collection.index"
 
 export type Delta<T> = {
   addes: number,

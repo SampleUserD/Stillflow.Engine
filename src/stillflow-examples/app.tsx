@@ -69,7 +69,7 @@ class BenchmarkApplicationController {
 
     const view = this._stillflow.compile(this.source)
 
-    this._factory.add('collection', view => col)
+    this._factory.add('collection', () => col)
 
     this._view = this._stillflow.instantiate(view, this._factory)
   }
@@ -169,12 +169,12 @@ function BenchmarkApplicationButton(text: string, id: string, handle: () => void
   )
 }
 
-function on_select(_: MouseEvent, it: [number, BenchmarkApplicationController]) {
-  it[1].select(it[0])
+function on_select(_: MouseEvent, it: number) {
+  controller.select(it)
 }
 
-function on_remove(_: MouseEvent, it: [number, BenchmarkApplicationController]) {
-  it[1].remove(it[0])
+function on_remove(_: MouseEvent, it: number) {
+  controller.remove(it)
 }
 
 type ItemData = {
@@ -189,12 +189,12 @@ function BenchmarkApplicationTableRow(item: ItemData, index: number) {
         {item.id}
       </td>
       <td class="col-md-4">
-        <a sf: click={[on_select, [index, controller]] as const}>
+        <a sf: click={[on_select, index] as const}>
           {item.label}
         </a>
       </td>
       <td class="col-md-1">
-        <a sf: click={[on_remove, [index, controller]] as const}>
+        <a sf: click={[on_remove, index] as const}>
           <span aria-hidden="true" class="glyphicon glyphicon-remove" />
         </a>
       </td>
@@ -233,13 +233,13 @@ function BenchmarkApplicationView() {
           </div>
         </div>
       </div>
-      <BenchmarkApplicationTable controller={controller} />
+      <BenchmarkApplicationTable />
       <span aria-hidden="true" class="preloadicon glyphicon glyphicon-remove" />
     </div>
   )
 }
 
-const Fabric = $(<BenchmarkApplicationView controller={controller} />)
+const Fabric = $(<BenchmarkApplicationView />)
 
 const patch = Fabric(document.body)
 

@@ -72,7 +72,7 @@
   "homepage": "https://github.com/SampleUserD/Stillflow.Engine#readme",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "node -e \"fs.rmSync('dist', { recursive: true, force: true })\" && vite build",
     "debug": "vite --debug",
     "prepublishOnly": "npm run build"
   },

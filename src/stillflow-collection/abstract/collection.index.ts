@@ -1,6 +1,4 @@
-declare const __brand: unique symbol
-
-type Brand<T, B> = T & { readonly [__brand]: B }
+type Brand<T, B> = T & { readonly __brand: B }
 
 export type Index = number
 export type LogicalIndex = Brand<Index, 'LogicalIndex'>
