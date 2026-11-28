@@ -9,42 +9,42 @@
   "sideEffects": false,
   "exports": {
     ".": {
+      "types": "./dist/index.d.ts",
       "import": "./dist/index.es.js",
-      "require": "./dist/index.cjs.js",
-      "types": "./dist/index.d.ts"
+      "require": "./dist/index.cjs.js"
     },
     "./jsx-runtime": {
       "types": "./dist/jsx-runtime.d.ts"
     },
     "./core": {
+      "types": "./dist/index.d.ts",
       "import": "./dist/index.es.js",
-      "require": "./dist/index.cjs.js",
-      "types": "./dist/index.d.ts"
+      "require": "./dist/index.cjs.js"
     },
     "./runtime": {
+      "types": "./dist/index.d.ts",
       "import": "./dist/index.es.js",
-      "require": "./dist/index.cjs.js",
-      "types": "./dist/index.d.ts"
+      "require": "./dist/index.cjs.js"
     },
     "./collections": {
+      "types": "./dist/index.d.ts",
       "import": "./dist/index.es.js",
-      "require": "./dist/index.cjs.js",
-      "types": "./dist/index.d.ts"
+      "require": "./dist/index.cjs.js"
     },
     "./operators": {
+      "types": "./dist/index.d.ts",
       "import": "./dist/index.es.js",
-      "require": "./dist/index.cjs.js",
-      "types": "./dist/index.d.ts"
+      "require": "./dist/index.cjs.js"
     },
     "./vite": {
+      "types": "./dist/vite.plugin.d.ts",
       "import": "./dist/vite.es.js",
-      "require": "./dist/vite.cjs.js",
-      "types": "./dist/vite.plugin.d.ts"
+      "require": "./dist/vite.cjs.js"
     },
     "./vms": {
+      "types": "./dist/targets.index.d.ts",
       "import": "./dist/vms.es.js",
-      "require": "./dist/vms.cjs.js",
-      "types": "./dist/targets.index.d.ts"
+      "require": "./dist/vms.cjs.js"
     }
   },
   "files": [
@@ -82,8 +82,8 @@
     "@types/babel__core": "^7.20.5",
     "@types/node": "^26.6.6",
     "happy-dom": "^21.0.4",
-    "typescript": "^5.0.0",
-    "vite": "^8.3.8",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.0",
     "vite-plugin-dts": "^5.1.2",
     "vitest": "^5.1.2"
   },
