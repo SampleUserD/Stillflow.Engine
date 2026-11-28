@@ -53,6 +53,14 @@ export class ArrayCollection<T> extends GleeCollection<T> {
     }
   }
 
+  public serialize<R = T>(map: (item: T) => R): R[] {
+    return this._data.map(item => map(item))
+  }
+
+  public deserialize(items: T[]): void {
+    this._data = items
+  }
+
   public shrink(): void {
     // Для плоского массива ничего делать не нужно — дырок нет
   }

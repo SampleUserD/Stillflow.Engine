@@ -41,6 +41,14 @@ export class Kernel<T extends Mapping = Mapping> implements AbstractState<T> {
     this._state.remove(path)
   }
 
+  public entries(): { [K in keyof T]: T[K] } {
+    return this._state.entries()
+  }
+
+  public from_entries(entries: { [K in keyof T]: T[K] }): void {
+    this._state.from_entries(entries)
+  }
+
   public commit(): void {
     if (this._commiting) {
       throw new Error(`Can not "kernel.commit()" within commit`)

@@ -27,6 +27,14 @@ class MemoryState<T extends Record<string, any>> implements AbstractState<T> {
   remove<K extends keyof T>(path: K): void {
     delete this.data[path];
   }
+
+  entries(): { [K in keyof T]: T[K]; } {
+    return this.data as T
+  }
+
+  from_entries(entries: { [K in keyof T]: T[K]; }): void {
+    this.data = entries
+  }
 }
 
 describe('Kernel (Transactional State & WAL Buffers)', () => {

@@ -1,6 +1,7 @@
 import { Delta } from "@/stillflow-collection/abstract/collection.delta"
+import { SerializableCollection } from "@/stillflow-collection/abstract/collection.serializable"
 
-export interface Flusher<T> {
+export interface Flusher<T> extends SerializableCollection<T> {
   flush(): Delta<T>
 
   at(id: number): T

@@ -89,6 +89,16 @@ export class FlushableCollection<T> implements Flusher<T> {
     }
   }
 
+  public serialize<R = T>(map: (item: T) => R): R[] {
+    return this._base.serialize(map)
+  }
+
+  public deserialize(items: T[]): void {
+    this._front.clears = true
+    this._front.addes = items.length
+    this._base.deserialize(items)
+  }
+
   public flush(): Delta<T> {
     this._front.replaces = (this._front.addes > 0) && (this._front.clears)
     this._front.clears = (this._front.addes <= 0) && (this._front.clears)

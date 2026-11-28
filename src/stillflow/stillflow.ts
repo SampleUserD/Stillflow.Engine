@@ -70,6 +70,10 @@ export class Stillflow<T extends Mapping = Mapping> {
     return view
   }
 
+  public entries() {
+    return this._state.entries()
+  }
+
   public commit(): void {
     this._batcher.task(() => this._kernel.commit())
   }

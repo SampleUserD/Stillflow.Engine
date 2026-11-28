@@ -1,8 +1,9 @@
-import { LogicalIndex, PhysicalIndex, as_logical, as_physical } from "@/stillflow-collection/abstract/collection.index";
+import { LogicalIndex, PhysicalIndex } from "@/stillflow-collection/abstract/collection.index"
 import { LogicalCollection } from "@/stillflow-collection/abstract/collection.logical"
 import { PhysicalCollection } from "@/stillflow-collection/abstract/collection.physical"
+import { SerializableCollection } from "@/stillflow-collection/abstract/collection.serializable"
 
-export abstract class GleeCollection<T> implements PhysicalCollection<T>, LogicalCollection<T> {
+export abstract class GleeCollection<T> implements PhysicalCollection<T>, LogicalCollection<T>, SerializableCollection<T> {
   public abstract $to_logical(index: PhysicalIndex): LogicalIndex
 
   public abstract $to_physical(id: LogicalIndex): PhysicalIndex
@@ -50,6 +51,10 @@ export abstract class GleeCollection<T> implements PhysicalCollection<T>, Logica
   public abstract attach(value: T[]): void
 
   public abstract clear(): void
+
+  public abstract serialize<R = T>(map: (item: T) => R): R[]
+
+  public abstract deserialize(items: T[]): void
 
   public abstract get $size(): number
 

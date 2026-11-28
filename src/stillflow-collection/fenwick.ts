@@ -118,6 +118,21 @@ export class FenwickCollection<T> extends GleeCollection<T> {
     }
   }
 
+  public serialize<R = T>(map: (item: T) => R): R[] {
+    const result = new Array<R>(this.$size)
+
+    for (let index = 0; index < result.length; index++) {
+      result[index] = map(this.at(as_logical(index)))
+    }
+
+    return result
+  }
+
+  public deserialize(items: T[]): void {
+    this.clear()
+    this.attach(items)
+  }
+
   public $remove(id: PhysicalIndex): void {
     if (this._removes.has(id) === false) {
       this._tree.add(id, FenwickCollection.REMOVE_COUNT)

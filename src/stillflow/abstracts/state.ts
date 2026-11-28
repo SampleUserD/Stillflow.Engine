@@ -6,4 +6,8 @@ export interface AbstractState<T extends Mapping = Mapping> {
   read<K extends keyof T>(path: K): T[K]
 
   remove<K extends keyof T>(path: K): void
+
+  entries(): { [K in keyof T]: T[K] }
+
+  from_entries(entries: { [K in keyof T]: T[K] }): void
 }
