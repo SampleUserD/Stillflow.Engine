@@ -6,7 +6,6 @@ const { $, $index, $it } = runtime
 
 type BenchmarkItem = {
   id: number,
-  index: number,
   label: string
 }
 
@@ -122,7 +121,7 @@ class BenchmarkApplicationController {
 
   public update() {
     const length = this._view.items.size
-    const mutator = (view: BenchmarkItem) => view.label += ' !!!'
+    const mutator = (item: BenchmarkItem) => item.label += ` !!!`
 
     for (let id = 0; id < length; id += 10) {
       this._view.items.mutate(id, mutator)
@@ -177,24 +176,19 @@ function on_remove(_: MouseEvent, it: number) {
   controller.remove(it)
 }
 
-type ItemData = {
-  id: number,
-  label: string
-}
-
-function BenchmarkApplicationTableRow(item: ItemData, index: number) {
+function BenchmarkApplicationTableRow(item: [BenchmarkItem, number]) {
   return (
-    <tr class={controller.is_selected(index) ? "danger" : String()}>
+    <tr class={controller.is_selected(item[1]) ? "danger" : String()}>
       <td class="col-md-1">
-        {item.id}
+        {item[0].id}
       </td>
       <td class="col-md-4">
-        <a sf: click={[on_select, index] as const}>
-          {item.label}
+        <a sf: click={[on_select, item[1]] as const}>
+          {item[0].label}
         </a>
       </td>
       <td class="col-md-1">
-        <a sf: click={[on_remove, index] as const}>
+        <a sf: click={[on_remove, item[1]] as const}>
           <span aria-hidden="true" class="glyphicon glyphicon-remove" />
         </a>
       </td>
@@ -208,7 +202,7 @@ function BenchmarkApplicationTable() {
     <table class="table table-hover table-striped test-data">
       <tbody>
         <for select={controller.items}>
-          <BenchmarkApplicationTableRow item={$it} index={$index} />
+          <BenchmarkApplicationTableRow item={[$it, $index]} />
         </for>
       </tbody>
     </table>
@@ -233,13 +227,13 @@ function BenchmarkApplicationView() {
           </div>
         </div>
       </div>
-      <BenchmarkApplicationTable />
+      <BenchmarkApplicationTable controller={controller} />
       <span aria-hidden="true" class="preloadicon glyphicon glyphicon-remove" />
     </div>
   )
 }
 
-const Fabric = $(<BenchmarkApplicationView />)
+const Fabric = $(<BenchmarkApplicationView controller={controller} />)
 
 const patch = Fabric(document.body)
 
