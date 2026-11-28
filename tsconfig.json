@@ -10,6 +10,7 @@
     "declaration": true,
     "emitDeclarationOnly": true,
     "jsx": "preserve",
+    "jsxImportSource": "stillflow.engine",
     "types": [
       "node"
     ],

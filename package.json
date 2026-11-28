@@ -13,6 +13,9 @@
       "require": "./dist/index.cjs.js",
       "types": "./dist/index.d.ts"
     },
+    "./jsx-runtime": {
+      "types": "./dist/jsx-runtime.d.ts"
+    },
     "./core": {
       "import": "./dist/index.es.js",
       "require": "./dist/index.cjs.js",
