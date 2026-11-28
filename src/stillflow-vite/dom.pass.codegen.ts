@@ -391,7 +391,7 @@ export function generate_dom(builder: BytecodeBuilder): GeneratedCode {
 
               if ($next !== undefined) {
                 $it = $next;
-                dirty |= 1;
+                __dirty |= 1;
               }
 
               ${patch_body.join('\n     ')}
