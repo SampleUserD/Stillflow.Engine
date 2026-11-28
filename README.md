@@ -90,7 +90,7 @@ const update = $(
     <else>
       <p>Zero or negative</p>
     </else>
-    <button sf:click={() => { count++; update() }}>
+    <button sf:click={[() => { count++; update() }, {}] as const}>
       Increment
     </button>
   </main>
@@ -126,7 +126,7 @@ const add_task = () => {
 
 const update = $(
   <section>
-    <button sf:click={add_task}>Add Task</button>
+    <button sf:click={[add_task, {}]}>Add Task</button>
     <ul>
       <for select={tasks}>
         <li>
