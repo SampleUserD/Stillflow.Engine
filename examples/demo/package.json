@@ -7,7 +7,7 @@
     "build": "vite build"
   },
   "dependencies": {
-    "stillflow.engine": "file:../../stillflow.engine-1.0.3.tgz"
+    "stillflow.engine": "^1.0.4"
   },
   "devDependencies": {
     "typescript": "^5.7.0",

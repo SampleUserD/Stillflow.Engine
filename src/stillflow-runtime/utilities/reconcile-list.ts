@@ -41,7 +41,7 @@ export function reconcile_list<T>(root: Element & { sf_elements?: ListItemContro
     const fragment = document.createDocumentFragment();
     const oldSize = controllers.length;
     for (let i = 0; i < addes; i++) {
-      const ctrl = createItem(items.at(oldSize + i), i);
+      const ctrl = createItem(items.at(oldSize + i), oldSize + i);
       controllers.push(ctrl);
       fragment.appendChild(ctrl.element);
     }
