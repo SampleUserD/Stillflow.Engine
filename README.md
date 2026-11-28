@@ -111,7 +111,7 @@ interface Task {
   title: string
 }
 
-const tasks = new collections.Flushable<Task>(new collections.Fenwick(16))
+const tasks = collections.Flushable.fenwick<Task>()
 let next_id = 1
 
 const remove_task = (task: Task) => {

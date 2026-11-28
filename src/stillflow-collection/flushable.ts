@@ -2,6 +2,8 @@ import { Delta, clear_delta } from "./abstract/collection.delta.js"
 import { GleeCollection } from "@/stillflow-collection/abstract/collection.glee.js"
 import { Flusher } from "@/stillflow-collection/abstract/collection.flusher.js"
 import { as_logical, as_physical } from "@/stillflow-collection/index.js"
+import { FenwickCollection } from "@/stillflow-collection/fenwick.js"
+import { ArrayCollection } from "@/stillflow-collection/array.js"
 
 export class FlushableCollection<T> implements Flusher<T> {
   private _front: Delta<T> = {
@@ -103,5 +105,13 @@ export class FlushableCollection<T> implements Flusher<T> {
 
   public get size(): number {
     return this._base.size
+  }
+
+  public static fenwick<T>(initial_capacity: number = 16): FlushableCollection<T> {
+    return new FlushableCollection<T>(new FenwickCollection(initial_capacity))
+  }
+
+  public static array<T>(initial: T[] = []): FlushableCollection<T> {
+    return new FlushableCollection<T>(new ArrayCollection(initial))
   }
 }
