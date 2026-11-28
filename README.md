@@ -70,6 +70,9 @@ export default defineConfig({
 
 ## Quick Start
 
+> **[Try the Live Interactive Playground on GitHub Pages →](https://sampleuserd.github.io/Stillflow.Engine/)**
+
+
 ### 1. Basic Counter & Conditional Rendering
 
 Wrap your JSX tree in `$()` to compile it into direct DOM operations, and trigger updates explicitly via a commit function:
