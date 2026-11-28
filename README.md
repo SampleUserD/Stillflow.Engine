@@ -2,8 +2,9 @@
 
 [![npm version](https://img.shields.io/npm/v/stillflow.engine)](https://www.npmjs.com/package/stillflow.engine)
 [![bundle size](https://img.shields.io/bundlephobia/minzip/stillflow.engine)](https://bundlephobia.com/package/stillflow.engine)
-[![dependencies](https://shields.io)](https://npmgraph.js.org/?q=stillflow.engine)
+[![dependencies](https://img.shields.io/badge/dependencies-0-brightgreen)](https://npmgraph.js.org/?q=stillflow.engine)
 [![license](https://img.shields.io/npm/l/stillflow.engine)](./LICENSE)
+[![CI](https://github.com/SampleUserD/Stillflow.Engine/actions/workflows/ci.yml/badge.svg)](https://github.com/SampleUserD/Stillflow.Engine/actions/workflows/ci.yml)
 
 A headless, transaction-based UI engine with AOT compilation, designed for predictable performance and minimal memory overhead (<3.5 kB gzipped, zero runtime dependencies).
 

@@ -155,10 +155,10 @@ export function transform(node: types.Node, raw_components: Map<string, Componen
 
   function transform_text(node: types.JSXText | types.JSXExpressionContainer): TextNode {
     if (types.isJSXText(node)) {
-      const value = node.value.trim()
+      const value = node.value.replace(/\s*\n\s*/g, String())
 
       if (value !== String()) {
-        return Fabric.text(node.value.trim())
+        return Fabric.text(value)
       }
     }
 

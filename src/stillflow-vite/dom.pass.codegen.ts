@@ -293,7 +293,7 @@ export function generate_dom(builder: BytecodeBuilder): GeneratedCode {
 
           const factories_code = `[${branches.map(branch => `() => __if_${branch.chunk_id}(${args})`)}]`
 
-          const dirty_argument = '__dirty'
+          const dirty_argument = mask === -1 ? '-1' : '__dirty';
 
           const call_code = `reconcile_if(__s${anchor_slot}, ${active_expression}, ${factories_code}, ${dirty_argument})`
 
