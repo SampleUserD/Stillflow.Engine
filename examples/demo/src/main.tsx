@@ -1,6 +1,6 @@
 import { runtime, collections, serializator } from 'stillflow.engine';
 
-const { $, $index, $it } = runtime;
+const { $, $it, $index } = runtime;
 const { serialize, deserialize } = serializator
 
 type Task = {
@@ -40,8 +40,8 @@ const add_thousand = () => measure(() => {
   tasks.attach(batch);
 });
 
-const remove_task = (_: any, item: [Task, number]) => measure(() => {
-  tasks.remove(item as any);
+const remove_task = (_: any, index: number) => measure(() => {
+  tasks.drop(index);
 });
 
 const export_snapshot = () => {
@@ -56,6 +56,8 @@ const import_snapshot = () => measure(() => {
   const parsed = JSON.parse(raw);
   deserialize(state, parsed);
 });
+
+const set_snapshot = (e: any) => state.set('snapshot', e.target.value)
 
 const update = $(
   <main style="font-family: system-ui; max-width: 720px; margin: 2rem auto; padding: 0 1rem;">
@@ -74,7 +76,7 @@ const update = $(
         rows={6}
         style="width: 100%; font-family: monospace; margin-bottom: 1rem;"
         value={state.get('snapshot')}
-        sf: input={[(e: any) => state.set('snapshot', e.target.value), null] as const}
+        sf: input={[set_snapshot, null] as const}
       />
     </if>
 
@@ -86,7 +88,7 @@ const update = $(
         <for select={tasks}>
           <li style="display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px solid #eee;">
             <span>{$it.title}</span>
-            <button sf: click={[remove_task, $it] as const}>×</button>
+            <button sf: click={[remove_task, $index] as const}>×</button>
           </li>
         </for>
       </ul>

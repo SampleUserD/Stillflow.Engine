@@ -12,6 +12,8 @@ export interface Flusher<T> extends SerializableCollection<T> {
 
   swap(i: number, j: number): void
 
+  drop(id: number): void
+
   clear(): void
 
   mutate(id: number, mutator: (value: T) => void): void

@@ -75,12 +75,26 @@ export class FlushableCollection<T> implements Flusher<T> {
     this._front.updates.set(index, this._base.at(index))
   }
 
+  /**
+   * Drops an item by its original creation index (`$index` inside `<for>`)
+   * resolving holes in $O(\log n)$ without re-indexing existing rows
+   * 
+   * @param id Original physical index captured when the row was created
+   */
+  public drop(id: number): void {
+    this._base.$remove(as_physical(id))
+    this._front.removes.add(this._base.$to_logical(as_physical(id)))
+  }
+
+  /**
+   * Removes an item by its current logical index (`0 .. size - 1`)
+   * 
+   * @param id Current logical position of the item in the list
+   */
   public remove(id: number): void {
-    const index = this._base.remove(as_logical(id))
+    this._base.remove(as_logical(id))
 
     this._front.removes.add(as_logical(id))
-
-    return index
   }
 
   public remove_range(left: number, right: number): void {

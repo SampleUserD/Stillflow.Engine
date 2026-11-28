@@ -119,6 +119,8 @@ export class FenwickCollection<T> extends GleeCollection<T> {
   }
 
   public serialize<R = T>(map: (item: T) => R): R[] {
+    this.shrink()
+
     const result = new Array<R>(this.$size)
 
     for (let index = 0; index < result.length; index++) {

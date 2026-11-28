@@ -27,7 +27,7 @@ export function create_dirty_context(variables: Iterable<string>): DirtyContext 
 
 export function compute_expression_mask(expression: ExpressionNode, context: DirtyContext): number {
   if (context.tracked_variables.length === 0) {
-    return expression.refs.length > 0 ? -1 : 0
+    return -1
   }
 
   let mask = 0
