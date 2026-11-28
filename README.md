@@ -76,11 +76,13 @@ export default defineConfig({
 Wrap your JSX tree in `$()` to compile it into direct DOM operations, and trigger updates explicitly via a commit function:
 
 ```tsx
-import { \$ } from 'stillflow.engine'
+import { runtime } from 'stillflow.engine'
+
+const { $ } = runtime
 
 let count = 0
 
-const update = \$(document.body, (
+const update = $(
   <main>
     <h1>Count: {count}</h1>
     <if cond={count > 0}>
@@ -93,7 +95,7 @@ const update = \$(document.body, (
       Increment
     </button>
   </main>
-))
+)
 ```
 
 ### 2. High-Speed Lists (`<for>`) & Zero-Closure Event Tuples
@@ -101,14 +103,16 @@ const update = \$(document.body, (
 Use `FlushableCollection` for $O(\log n)$ list operations and pass `[handler, item]` tuples to `sf.*` events to avoid per-row closure allocations:
 
 ```tsx
-import { \$, FlushableCollection } from 'stillflow.engine'
+import { collections, runtime } from 'stillflow.engine'
+
+const { $ } = runtime
 
 interface Task {
   id: number
   title: string
 }
 
-const tasks = new FlushableCollection<Task>()
+const tasks = new collections.Flushable<Task>(new collections.Fenwick(16))
 let next_id = 1
 
 const remove_task = (task: Task) => {
@@ -121,14 +125,14 @@ const add_task = () => {
   update()
 }
 
-const update = \$(document.body, (
+const update = $(document.body, (
   <section>
     <button sf:click={add_task}>Add Task</button>
     <ul>
       <for select={tasks}>
         <li>
-          <span>{\$it.title}</span>
-          <button sf:click={[remove_task, \$it]}>×</button>
+          <span>{$it.title}</span>
+          <button sf:click={[remove_task, $it]}>×</button>
         </li>
       </for>
     </ul>
