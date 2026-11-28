@@ -69,8 +69,6 @@ export default defineConfig({
 
 ## Quick Start
 
-## Quick Start
-
 ### 1. Basic Counter & Conditional Rendering
 
 Wrap your JSX tree in `$()` to compile it into direct DOM operations, and trigger updates explicitly via a commit function:
@@ -95,12 +93,12 @@ const update = $(
       Increment
     </button>
   </main>
-)
+)(document.body)
 ```
 
 ### 2. High-Speed Lists (`<for>`) & Zero-Closure Event Tuples
 
-Use `FlushableCollection` for $O(\log n)$ list operations and pass `[handler, item]` tuples to `sf.*` events to avoid per-row closure allocations:
+Use `FlushableCollection` for $O(\log n)$ list operations and pass `[handler, item]` tuples to `sf:*` events to avoid per-row closure allocations:
 
 ```tsx
 import { collections, runtime } from 'stillflow.engine'
@@ -125,7 +123,7 @@ const add_task = () => {
   update()
 }
 
-const update = $(document.body, (
+const update = $(
   <section>
     <button sf:click={add_task}>Add Task</button>
     <ul>
@@ -137,7 +135,7 @@ const update = $(document.body, (
       </for>
     </ul>
   </section>
-))
+)(document.body)
 ```
 
 ---
