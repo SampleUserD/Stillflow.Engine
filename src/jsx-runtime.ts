@@ -34,7 +34,7 @@ declare global {
 
     type LibraryManagedAttributes<C, P> = C extends AnyFunction ? Record<string, any> : P
 
-    type ElementProps<T extends HTMLElement> = BasePropertiesWithout<T, 'className' | 'children'> & AdditionalProperties & SFEventProperties
+    type ElementProps<T extends HTMLElement> = BasePropertiesWithout<T, 'className' | 'children' | 'style'> & AdditionalProperties & SFEventProperties
 
     type HTMLTags = { [K in keyof HTMLElementTagNameMap]: ElementProps<HTMLElementTagNameMap[K]> }
 
