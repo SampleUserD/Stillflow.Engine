@@ -386,8 +386,13 @@ export function generate_dom(builder: BytecodeBuilder): GeneratedCode {
 
           return {
             element: ${dom_ref(root_item_slot)},
-            patch() {
-              let __dirty = 1;
+            patch($next) {
+              let __dirty = 0;
+
+              if ($next !== undefined) {
+                $it = $next;
+                dirty |= 1;
+              }
 
               ${patch_body.join('\n     ')}
             }
