@@ -10,7 +10,7 @@
     "stillflow.engine": "^1.0.5"
   },
   "devDependencies": {
-    "typescript": "^5.7.0",
-    "vite": "^6.0.0"
+    "typescript": "^5.9.3",
+    "vite": "^8.4.0"
   }
 }
