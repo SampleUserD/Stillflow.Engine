@@ -1,6 +1,6 @@
 {
   "compilerOptions": {
-    "rootDir": "./src",
+    "rootDir": ".",
     "outDir": "./dist",
     "target": "esnext",
     "module": "es2022",
@@ -20,6 +20,9 @@
       ]
     }
   },
+  "include": [
+    "tests"
+  ],
   "exclude": [
     "dist",
     "node_modules"

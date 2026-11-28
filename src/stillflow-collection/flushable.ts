@@ -74,9 +74,9 @@ export class FlushableCollection<T> implements Flusher<T> {
   }
 
   public remove(id: number): void {
-    const index = this._base.remove(as_physical(id))
+    const index = this._base.remove(as_logical(id))
 
-    this._front.removes.add(this._base.$to_logical(as_physical(id)))
+    this._front.removes.add(as_logical(id))
 
     return index
   }

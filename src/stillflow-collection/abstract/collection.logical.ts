@@ -1,4 +1,4 @@
-import { LogicalIndex, PhysicalIndex } from "@/stillflow-collection/abstract/collection.index";
+import { LogicalIndex } from "@/stillflow-collection/abstract/collection.index";
 
 export interface LogicalCollection<T> {
   at(id: LogicalIndex): T
@@ -15,9 +15,9 @@ export interface LogicalCollection<T> {
 
   attach(value: T[]): void
 
-  remove(id: PhysicalIndex): void
+  remove(id: LogicalIndex): void
 
-  remove_range(left: PhysicalIndex, right: PhysicalIndex): void
+  remove_range(left: LogicalIndex, right: LogicalIndex): void
 
   get size(): number
 }

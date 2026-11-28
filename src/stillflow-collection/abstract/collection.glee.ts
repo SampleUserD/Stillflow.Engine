@@ -37,12 +37,12 @@ export abstract class GleeCollection<T> implements PhysicalCollection<T>, Logica
     this.$mutate(this.$to_physical(id), mutator)
   }
 
-  public remove(id: PhysicalIndex): void {
-    this.$remove(id)
+  public remove(id: LogicalIndex): void {
+    this.$remove(this.$to_physical(id))
   }
 
-  public remove_range(left: PhysicalIndex, right: PhysicalIndex): void {
-    this.$remove_range(left, right)
+  public remove_range(left: LogicalIndex, right: LogicalIndex): void {
+    this.$remove_range(this.$to_physical(left), this.$to_physical(right))
   }
 
   public abstract add(value: T): void
