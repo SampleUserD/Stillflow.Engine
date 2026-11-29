@@ -1,6 +1,6 @@
 {
   "name": "@stillflow/engine",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "A headless, transaction-based UI engine with AOT compilation.",
   "type": "module",
   "main": "./dist/index.es.js",
