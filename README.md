@@ -50,9 +50,16 @@ Configure Vite with the Stillflow AOT compiler plugin and point TypeScript JSX t
 // vite.config.ts
 import { defineConfig } from 'vite'
 import { stillflow_plugin } from 'stillflow.engine/vite'
+import { dom } from 'stillflow.engine/vms'
 
 export default defineConfig({
-  plugins: [stillflow_plugin()]
+  plugins: [
+    stillflow_plugin({
+      targets: {
+        0: dom
+      }
+    })
+  ]
 })
 ```
 
@@ -107,7 +114,7 @@ Use `FlushableCollection` for $O(\log n)$ list operations and pass `[handler, it
 ```tsx
 import { collections, runtime } from 'stillflow.engine'
 
-const { $ } = runtime
+const { $, $index } = runtime
 
 interface Task {
   id: number
@@ -117,8 +124,8 @@ interface Task {
 const tasks = collections.Flushable.fenwick<Task>()
 let next_id = 1
 
-const remove_task = (task: Task) => {
-  tasks.remove(task)
+const remove_task = (index: number) => {
+  tasks.drop(index)
   update()
 }
 
@@ -134,7 +141,7 @@ const update = $(
       <for select={tasks}>
         <li>
           <span>{$it.title}</span>
-          <button sf:click={[remove_task, $it]}>×</button>
+          <button sf:click={[remove_task, $index]}>×</button>
         </li>
       </for>
     </ul>
