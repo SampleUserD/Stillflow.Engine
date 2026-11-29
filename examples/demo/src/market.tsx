@@ -125,50 +125,58 @@ const update = $(
       <code>app.commit()</code> (~{app_state.streams * 60} commits/sec). <code>Stillflow.Batcher</code> coalesces them into a single atomic DOM transaction per frame.
     </p>
 
-    <div style="display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; padding: 0.85rem 1rem; background: #f3f4f6; border-radius: 8px; margin-bottom: 1rem;">
-      <div>
-        Raw <code>commit()</code> calls: <b>{app_state.raw_commits}</b>
-      </div>
-      <div>
-        Rendered frames: <b>{app_state.rendered_frames}</b>
-      </div>
-      <div>
-        Coalescing ratio:{' '}
-        <b>
-          {app_state.rendered_frames > 0 ? (app_state.raw_commits / app_state.rendered_frames).toFixed(1) : '1.0'}
-          x
-        </b>
+    <div style="display: flex; flex-direction: column; gap: 0.75rem; padding: 0.85rem 1rem; background: #f3f4f6; border-radius: 8px; margin-bottom: 1rem;">
+      <div style="display: flex; flex-wrap: wrap; gap: 0.75rem 1.25rem; align-items: center;">
+        <div>
+          Raw <code>commit()</code> calls: <b>{app_state.raw_commits}</b>
+        </div>
+        <div>
+          Rendered frames: <b>{app_state.rendered_frames}</b>
+        </div>
+        <div>
+          Coalescing ratio:{' '}
+          <b>
+            {app_state.rendered_frames > 0
+              ? (app_state.raw_commits / app_state.rendered_frames).toFixed(1)
+              : '1.0'}
+            x
+          </b>
+        </div>
       </div>
 
-      <div style="margin-left: auto; display: flex; gap: 0.5rem;">
-        <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.9rem;">
-          <span>Async streams: <b>{app_state.streams}</b></span>
+      <div style="display: flex; flex-wrap: wrap; gap: 0.65rem; align-items: center; justify-content: space-between; border-top: 1px solid #e5e7eb; padding-top: 0.75rem;">
+        <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.9rem; flex: 1 1 200px;">
+          <span style="white-space: nowrap;">Async streams: <b>{app_state.streams}</b></span>
           <input
             type="range"
             min="1"
             max="50"
             value={String(app_state.streams)}
+            style="flex: 1; min-width: 100px;"
             sf: input={[on_stream_count_change, {}] as const}
           />
         </label>
-        <button
-          sf: click={[togglePause, {}] as const}
-          style="padding: 0.4rem 0.8rem; border-radius: 6px; border: 1px solid #d1d5db; background: #fff; cursor: pointer; font-weight: 500;"
-        >
-          {app_state.paused ? '▶ Resume Streams' : '⏸ Pause Streams'}
-        </button>
-        <button
-          sf: click={[() => mutateRandomTickers(150), {}] as const}
-          style="padding: 0.4rem 0.8rem; border-radius: 6px; border: 1px solid #2563eb; background: #2563eb; color: #fff; cursor: pointer; font-weight: 500;"
-        >
-          ⚡ Burst 150 Updates
-        </button>
-        <button
-          sf: click={[resetStats, {}] as const}
-          style="padding: 0.4rem 0.8rem; border-radius: 6px; border: 1px solid #d1d5db; background: #fff; cursor: pointer;"
-        >
-          Reset Counters
-        </button>
+
+        <div style="display: flex; flex-wrap: wrap; gap: 0.5rem;">
+          <button
+            sf: click={[togglePause, {}] as const}
+            style="padding: 0.4rem 0.75rem; border-radius: 6px; border: 1px solid #d1d5db; background: #fff; cursor: pointer; font-weight: 500;"
+          >
+            {app_state.paused ? '▶ Resume' : '⏸ Pause'}
+          </button>
+          <button
+            sf: click={[() => mutateRandomTickers(150), {}] as const}
+            style="padding: 0.4rem 0.75rem; border-radius: 6px; border: 1px solid #2563eb; background: #2563eb; color: #fff; cursor: pointer; font-weight: 500;"
+          >
+            ⚡ Burst 150
+          </button>
+          <button
+            sf: click={[resetStats, {}] as const}
+            style="padding: 0.4rem 0.75rem; border-radius: 6px; border: 1px solid #d1d5db; background: #fff; cursor: pointer;"
+          >
+            Reset
+          </button>
+        </div>
       </div>
     </div>
 
