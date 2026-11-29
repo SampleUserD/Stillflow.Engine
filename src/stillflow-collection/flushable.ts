@@ -9,7 +9,8 @@ export class FlushableCollection<T> implements Flusher<T> {
   private _front: Delta<T> = {
     addes: 0,
     swaps: new Map(),
-    updates: new Map(),
+    update_ids: [],
+    update_items: [],
     removes: new Set(),
     replaces: false,
     clears: false
@@ -18,7 +19,8 @@ export class FlushableCollection<T> implements Flusher<T> {
   private _back: Delta<T> = {
     addes: 0,
     swaps: new Map(),
-    updates: new Map(),
+    update_ids: [],
+    update_items: [],
     removes: new Set(),
     replaces: false,
     clears: false
@@ -72,7 +74,8 @@ export class FlushableCollection<T> implements Flusher<T> {
   public touch(id: number): void {
     const index = this._base.$to_logical(as_physical(id))
 
-    this._front.updates.set(index, this._base.at(index))
+    this._front.update_ids.push(index)
+    this._front.update_items.push(this._base.at(index))
   }
 
   /**

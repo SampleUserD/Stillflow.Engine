@@ -7,7 +7,7 @@ export interface ListItemController<T> {
 }
 
 export function reconcile_list<T>(root: Element & { sf_elements?: ListItemController<T>[] }, items: FlushableCollection<T>, createItem: (item: T, index: number) => ListItemController<T>) {
-  const { swaps, addes, updates, removes, replaces, clears } = items.flush();
+  const { swaps, addes, update_ids, update_items, removes, replaces, clears } = items.flush();
 
   let controllers = root.sf_elements;
 
@@ -61,8 +61,8 @@ export function reconcile_list<T>(root: Element & { sf_elements?: ListItemContro
   }
 
   // 5. Точечные обновления (updates) — проваливаются на любую глубину вложенных For!
-  for (const [id, item] of updates.entries()) {
-    controllers[id].patch(item);
+  for (let index = 0, size = update_ids.length; index < size; index++) {
+    controllers[update_ids[index]].patch(update_items[index]);
   }
 
   // 6. Удаление и компактификация за O(n) (removes)

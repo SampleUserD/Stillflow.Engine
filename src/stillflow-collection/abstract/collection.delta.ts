@@ -3,7 +3,8 @@ import { LogicalIndex } from "@/stillflow-collection/abstract/collection.index"
 export type Delta<T> = {
   addes: number,
   swaps: Map<LogicalIndex, LogicalIndex>,
-  updates: Map<LogicalIndex, T>,
+  update_ids: LogicalIndex[],
+  update_items: T[]
   removes: Set<LogicalIndex>,
   replaces: boolean,
   clears: boolean
@@ -11,8 +12,9 @@ export type Delta<T> = {
 
 export function clear_delta<T>(delta: Delta<T>): void {
   delta.addes = 0
+  delta.update_ids.length = 0
+  delta.update_items.length = 0
   delta.swaps.clear()
-  delta.updates.clear()
   delta.removes.clear()
   delta.replaces = false
   delta.clears = false
