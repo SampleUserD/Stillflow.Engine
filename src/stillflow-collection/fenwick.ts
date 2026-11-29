@@ -74,17 +74,29 @@ export class FenwickCollection<T> extends GleeCollection<T> {
   }
 
   public shrink(): void {
-    this._data.splice(0, this._shift)
-    this._shift = 0
-
-    const removes = Array.from(this._removes).sort((i, j) => j - i)
-
-    for (const id of removes) {
-      this._tree.add(id, -FenwickCollection.REMOVE_COUNT)
-      this._data.splice(id, 1)
+    if (this._shift !== 0) {
+      this._data.copyWithin(0, this._shift)
+      this._data.length = this._data.length - this._shift
+      this._shift = 0
     }
 
-    this._removes.clear()
+    if (this._removes.size > 0) {
+      for (const id of this._removes) {
+        this._tree.add(id, -FenwickCollection.REMOVE_COUNT)
+      }
+
+      let write = 0
+
+      for (let read = 0; read < this._data.length; read++) {
+        if (!this._removes.has(read)) {
+          this._data[write++] = this._data[read]
+        }
+      }
+
+      this._data.length = write
+
+      this._removes.clear()
+    }
   }
 
   public clear(): void {
