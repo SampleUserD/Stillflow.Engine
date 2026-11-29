@@ -1,0 +1,188 @@
+import { core, collections, operators, runtime } from '@stillflow/engine';
+
+const { Stillflow, State } = core;
+const { $, $it } = runtime;
+
+let total_raw_commits: number = 0
+
+interface Ticker {
+  symbol: string;
+  price: number;
+  delta: number;
+  volume: number;
+}
+
+const SYMBOLS = [
+  'BTC-USD', 'ETH-USD', 'SOL-USD', 'AVAX-USD', 'LINK-USD',
+  'DOT-USD', 'ATOM-USD', 'NEAR-USD', 'ARB-USD', 'OP-USD',
+];
+
+const initialTickers: Ticker[] = Array.from({ length: 200 }, (_, i) => {
+  const base = SYMBOLS[i % SYMBOLS.length];
+  const tier = Math.floor(i / SYMBOLS.length) + 1;
+  return {
+    symbol: `${base} #${String(tier).padStart(2, '0')}`,
+    price: +(50 + Math.random() * 950).toFixed(2),
+    delta: 0,
+    volume: Math.floor(100 + Math.random() * 9000),
+  };
+});
+
+const tickers = collections.Flushable.fenwick<Ticker>(200);
+tickers.attach(initialTickers);
+
+const state = new State<{ raw_commits: number, rendered_frames: number, paused: boolean }>()
+
+// 1. Создаём оркестратор Stillflow со стратегией батчинга по requestAnimationFrame
+let rafPending = false;
+
+const app = new Stillflow(state, {
+  strategy: (flush) => {
+    if (rafPending) return;
+    rafPending = true;
+    requestAnimationFrame(() => {
+      rafPending = false;
+      flush();
+    });
+  },
+});
+
+
+// 2. Компилируем декларативную схему проекции через operators.backref
+const schema = {
+  raw_commits: operators.backref('raw_commits'),
+  rendered_frames: operators.backref('rendered_frames'),
+  paused: operators.backref('paused'),
+};
+
+const app_state = app.compile(schema);
+
+const mutateRandomTickers = (count: number) => {
+  for (let k = 0; k < count; k++) {
+    const idx = Math.floor(Math.random() * 200);
+    const prev = tickers.at(idx);
+    const diff = +((Math.random() - 0.5) * 6).toFixed(2);
+    const nextPrice = Math.max(1, +(prev.price + diff).toFixed(2));
+    tickers.set(idx, {
+      symbol: prev.symbol,
+      price: nextPrice,
+      delta: diff,
+      volume: prev.volume + Math.floor(Math.random() * 25),
+    });
+  }
+  total_raw_commits += 1;
+  app.commit();
+};
+
+const togglePause = () => {
+  app_state.paused = !app_state.paused;
+  total_raw_commits += 1;
+  app.commit();
+};
+
+const resetStats = () => {
+  app_state.raw_commits = 0;
+  app_state.rendered_frames = 0;
+  total_raw_commits = 0;
+  app.commit();
+};
+
+resetStats()
+
+// 3. UI-проекция: читает актуальные поля app_state без отставания на тик
+const update = $(
+  <main style="font-family: system-ui, -apple-system, sans-serif; max-width: 860px; margin: 1.5rem auto; padding: 0 1rem; color: #111827;">
+    <nav style="margin-bottom: 1rem; display: flex; justify-content: space-between; align-items: center;">
+      <a href="./index.html" style="color: #2563eb; text-decoration: none; font-weight: 500;">
+        ← Task & JSON State Inspector
+      </a>
+      <span style="font-size: 0.85rem; color: #6b7280;">@stillflow/engine • Schema & Batcher</span>
+    </nav>
+
+    <h1 style="margin: 0 0 0.5rem;">Live Market Monitor (200 Tickers @ 5 Async Streams)</h1>
+    <p style="margin: 0 0 1rem; color: #4b5563; line-height: 1.5;">
+      5 independent intervals mutate compiled schema fields (<code>operators.backref</code>) and call{' '}
+      <code>app.commit()</code> (~300 commits/sec). <code>Stillflow.Batcher</code> coalesces them into a single atomic DOM transaction per frame.
+    </p>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; padding: 0.85rem 1rem; background: #f3f4f6; border-radius: 8px; margin-bottom: 1rem;">
+      <div>
+        Raw <code>commit()</code> calls: <b>{total_raw_commits}</b>
+      </div>
+      <div>
+        Rendered frames: <b>{app_state.rendered_frames}</b>
+      </div>
+      <div>
+        Coalescing ratio:{' '}
+        <b>
+          {app_state.rendered_frames > 0 ? (total_raw_commits / app_state.rendered_frames).toFixed(1) : '1.0'}
+          x
+        </b>
+      </div>
+
+      <div style="margin-left: auto; display: flex; gap: 0.5rem;">
+        <button
+          sf: click={[togglePause, {}] as const}
+          style="padding: 0.4rem 0.8rem; border-radius: 6px; border: 1px solid #d1d5db; background: #fff; cursor: pointer; font-weight: 500;"
+        >
+          {app_state.paused ? '▶ Resume Streams' : '⏸ Pause Streams'}
+        </button>
+        <button
+          sf: click={[() => mutateRandomTickers(150), {}] as const}
+          style="padding: 0.4rem 0.8rem; border-radius: 6px; border: 1px solid #2563eb; background: #2563eb; color: #fff; cursor: pointer; font-weight: 500;"
+        >
+          ⚡ Burst 150 Updates
+        </button>
+        <button
+          sf: click={[resetStats, {}] as const}
+          style="padding: 0.4rem 0.8rem; border-radius: 6px; border: 1px solid #d1d5db; background: #fff; cursor: pointer;"
+        >
+          Reset Counters
+        </button>
+      </div>
+    </div>
+
+    <div style="max-height: 62vh; overflow-y: auto; border: 1px solid #e5e7eb; border-radius: 8px;">
+      <table style="width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 0.92rem;">
+        <thead style="position: sticky; top: 0; background: #f9fafb; border-bottom: 1px solid #e5e7eb;">
+          <tr>
+            <th style="text-align: left; padding: 0.6rem 0.85rem;">Ticker</th>
+            <th style="text-align: right; padding: 0.6rem 0.85rem;">Price ($)</th>
+            <th style="text-align: right; padding: 0.6rem 0.85rem;">Last Tick</th>
+            <th style="text-align: right; padding: 0.6rem 0.85rem;">24h Volume</th>
+          </tr>
+        </thead>
+        <tbody>
+          <for select={tickers}>
+            <tr style="border-bottom: 1px solid #f3f4f6;">
+              <td style="padding: 0.45rem 0.85rem; font-weight: 600;">{$it.symbol}</td>
+              <td style="padding: 0.45rem 0.85rem; text-align: right;">{$it.price.toFixed(2)}</td>
+              <td style={`padding: 0.45rem 0.85rem; text-align: right; font-weight: 600; color: ${$it.delta >= 0 ? '#16a34a' : '#dc2626'};`}>
+                {$it.delta >= 0 ? `+${$it.delta.toFixed(2)}` : $it.delta.toFixed(2)}
+              </td>
+              <td style="padding: 0.45rem 0.85rem; text-align: right; color: #6b7280;">
+                {$it.volume.toLocaleString()}
+              </td>
+            </tr>
+          </for>
+        </tbody>
+      </table>
+    </div>
+  </main>
+)(document.body);
+
+// Подписываем UI на завершение транзакции оркестратора
+app.on(() => {
+  app_state.rendered_frames += 1;
+  update();
+});
+
+const intervals = [8, 11, 14, 19, 24]
+
+// 4. Запускаем 5 параллельных потоков обновлений (~300 коммитов в секунду)
+for (let stream = 0; stream < 5; stream++) {
+  setInterval(() => {
+    if (app_state.paused) return;
+    mutateRandomTickers(4);
+  }, intervals[stream]);
+}

@@ -18,11 +18,10 @@ export class Stillflow<T extends Mapping = Mapping> {
 
   private _kernel: Kernel<T>
 
-  private _batcher: Batcher
+  private _commiting: boolean = false
 
   public constructor(private _state: AbstractState<T>, private _options: Options = { strategy: (site) => site() }) {
     this._kernel = new Kernel(this._state)
-    this._batcher = new Batcher(this._options.strategy)
 
     this._kernel.before(() => {
       for (const view of [...this._views]) {
@@ -75,7 +74,17 @@ export class Stillflow<T extends Mapping = Mapping> {
   }
 
   public commit(): void {
-    this._batcher.task(() => this._kernel.commit())
+    if (this._commiting) {
+      return
+    }
+
+    this._commiting = true
+
+    this._options.strategy(() => {
+      this._kernel.commit()
+
+      this._commiting = false
+    })
   }
 
   public variable<K extends keyof T>(path: K): Variable<T, K> {

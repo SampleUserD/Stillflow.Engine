@@ -9,4 +9,4 @@ css/
 *.tgz
 *.exe
 *.tsbuildinfo
-!examples/demo/index.html
+!examples/demo/*.html

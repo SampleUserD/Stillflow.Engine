@@ -1,16 +1,18 @@
-import { defineConfig } from 'vite'
-import { stillflow_plugin } from 'stillflow.engine/vite'
-import { fileURLToPath } from 'node:url'
-import { dom } from 'stillflow.engine/vms'
+import { defineConfig } from 'vite';
+import { stillflow_plugin } from '@stillflow/engine/vite';
+import { dom } from '@stillflow/engine/vms';
+import { fileURLToPath } from 'node:url';
 
 export default defineConfig({
   root: fileURLToPath(new URL('.', import.meta.url)),
   base: './',
-  plugins: [
-    stillflow_plugin({
-      targets: {
-        0: dom
-      }
-    })
-  ],
-})
+  plugins: [stillflow_plugin({ targets: { 0: dom } })],
+  build: {
+    rollupOptions: {
+      input: {
+        main: fileURLToPath(new URL('./index.html', import.meta.url)),
+        market: fileURLToPath(new URL('./market.html', import.meta.url)),
+      },
+    },
+  },
+});
