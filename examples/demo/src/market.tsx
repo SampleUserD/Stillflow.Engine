@@ -3,8 +3,6 @@ import { core, collections, operators, runtime } from '@stillflow/engine';
 const { Stillflow, State } = core;
 const { $, $it } = runtime;
 
-let total_raw_commits: number = 0
-
 interface Ticker {
   symbol: string;
   price: number;
@@ -31,20 +29,12 @@ const initialTickers: Ticker[] = Array.from({ length: 200 }, (_, i) => {
 const tickers = collections.Flushable.fenwick<Ticker>(200);
 tickers.attach(initialTickers);
 
-const state = new State<{ raw_commits: number, rendered_frames: number, paused: boolean }>()
+const state = new State<{ raw_commits: number, rendered_frames: number, streams: number, paused: boolean }>()
 
 // 1. Создаём оркестратор Stillflow со стратегией батчинга по requestAnimationFrame
-let rafPending = false;
 
 const app = new Stillflow(state, {
-  strategy: (flush) => {
-    if (rafPending) return;
-    rafPending = true;
-    requestAnimationFrame(() => {
-      rafPending = false;
-      flush();
-    });
-  },
+  strategy: flush => requestAnimationFrame(flush)
 });
 
 
@@ -52,10 +42,35 @@ const app = new Stillflow(state, {
 const schema = {
   raw_commits: operators.backref('raw_commits'),
   rendered_frames: operators.backref('rendered_frames'),
+  streams: operators.backref('streams'),
   paused: operators.backref('paused'),
 };
 
 const app_state = app.compile(schema);
+
+let activeTimers: number[] = [];
+
+const setStreamCount = (count: number) => {
+  for (const id of activeTimers) clearInterval(id);
+  activeTimers = [];
+
+  app_state.streams = count;
+  app.commit();
+
+  for (let i = 0; i < count; i++) {
+    // Разносим частоту тиков (8–20 мс), чтобы потоки били асинхронно
+    const delay = 8 + (i % 13);
+    const id = window.setInterval(() => {
+      if (app_state.paused) return;
+      mutateRandomTickers(3);
+    }, delay);
+    activeTimers.push(id);
+  }
+};
+
+// Запускаем стартовые 5 потоков
+setStreamCount(5);
+
 
 const mutateRandomTickers = (count: number) => {
   for (let k = 0; k < count; k++) {
@@ -70,22 +85,26 @@ const mutateRandomTickers = (count: number) => {
       volume: prev.volume + Math.floor(Math.random() * 25),
     });
   }
-  total_raw_commits += 1;
+  app_state.raw_commits += 1;
   app.commit();
 };
 
 const togglePause = () => {
   app_state.paused = !app_state.paused;
-  total_raw_commits += 1;
+  app_state.raw_commits += 1;
   app.commit();
 };
 
 const resetStats = () => {
   app_state.raw_commits = 0;
   app_state.rendered_frames = 0;
-  total_raw_commits = 0;
+  app_state.raw_commits = 0;
   app.commit();
 };
+
+function on_stream_count_change(e: Event) {
+  setStreamCount(Number((e.target as HTMLInputElement).value));
+}
 
 resetStats()
 
@@ -99,15 +118,16 @@ const update = $(
       <span style="font-size: 0.85rem; color: #6b7280;">@stillflow/engine • Schema & Batcher</span>
     </nav>
 
-    <h1 style="margin: 0 0 0.5rem;">Live Market Monitor (200 Tickers @ 5 Async Streams)</h1>
+
+    <h1 style="margin: 0 0 0.5rem;">Live Market Monitor (200 Tickers @ {app_state.streams} Async Streams)</h1>
     <p style="margin: 0 0 1rem; color: #4b5563; line-height: 1.5;">
-      5 independent intervals mutate compiled schema fields (<code>operators.backref</code>) and call{' '}
-      <code>app.commit()</code> (~300 commits/sec). <code>Stillflow.Batcher</code> coalesces them into a single atomic DOM transaction per frame.
+      {app_state.streams} independent intervals mutate compiled schema fields (<code>operators.backref</code>) and call{' '}
+      <code>app.commit()</code> (~{app_state.streams * 60} commits/sec). <code>Stillflow.Batcher</code> coalesces them into a single atomic DOM transaction per frame.
     </p>
 
     <div style="display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; padding: 0.85rem 1rem; background: #f3f4f6; border-radius: 8px; margin-bottom: 1rem;">
       <div>
-        Raw <code>commit()</code> calls: <b>{total_raw_commits}</b>
+        Raw <code>commit()</code> calls: <b>{app_state.raw_commits}</b>
       </div>
       <div>
         Rendered frames: <b>{app_state.rendered_frames}</b>
@@ -115,12 +135,22 @@ const update = $(
       <div>
         Coalescing ratio:{' '}
         <b>
-          {app_state.rendered_frames > 0 ? (total_raw_commits / app_state.rendered_frames).toFixed(1) : '1.0'}
+          {app_state.rendered_frames > 0 ? (app_state.raw_commits / app_state.rendered_frames).toFixed(1) : '1.0'}
           x
         </b>
       </div>
 
       <div style="margin-left: auto; display: flex; gap: 0.5rem;">
+        <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.9rem;">
+          <span>Async streams: <b>{app_state.streams}</b></span>
+          <input
+            type="range"
+            min="1"
+            max="50"
+            value={String(app_state.streams)}
+            sf: input={[on_stream_count_change, {}] as const}
+          />
+        </label>
         <button
           sf: click={[togglePause, {}] as const}
           style="padding: 0.4rem 0.8rem; border-radius: 6px; border: 1px solid #d1d5db; background: #fff; cursor: pointer; font-weight: 500;"
