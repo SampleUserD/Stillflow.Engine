@@ -89,7 +89,7 @@ describe('FlushableCollection (Double-Buffered Delta)', () => {
 
     const delta1 = flushable.flush();
     expect(delta1.addes).toBe(3);
-    expect(delta1.update_items[1]).toBe('TWO');
+    expect(delta1.update_items[0]).toBe('TWO');
     expect(delta1.swaps.size).toBe(1);
     expect(delta1.clears).toBe(false);
     expect(delta1.replaces).toBe(false);
