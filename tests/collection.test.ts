@@ -89,7 +89,7 @@ describe('FlushableCollection (Double-Buffered Delta)', () => {
 
     const delta1 = flushable.flush();
     expect(delta1.addes).toBe(3);
-    expect(delta1.updates.get(as_logical(1))).toBe('TWO');
+    expect(delta1.update_items[1]).toBe('TWO');
     expect(delta1.swaps.size).toBe(1);
     expect(delta1.clears).toBe(false);
     expect(delta1.replaces).toBe(false);
@@ -97,7 +97,7 @@ describe('FlushableCollection (Double-Buffered Delta)', () => {
     // Повторный flush без мутаций должен вернуть пустую дельту
     const delta2 = flushable.flush();
     expect(delta2.addes).toBe(0);
-    expect(delta2.updates.size).toBe(0);
+    expect(delta2.update_items.length).toBe(0);
     expect(delta2.swaps.size).toBe(0);
   });
 
