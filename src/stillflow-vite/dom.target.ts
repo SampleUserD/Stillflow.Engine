@@ -57,7 +57,7 @@ export const target_dom: Target = {
             types.identifier('reconcile_if')
           )
         ],
-          types.stringLiteral('stillflow.engine')
+          types.stringLiteral('@stillflow/engine')
         ),
         ...module_code
       ],
