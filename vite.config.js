@@ -20,7 +20,9 @@ export default defineConfig(({ mode }) => {
     return {
       plugins: [
         dts({
-          rootDir: './src',
+          tsconfigPath: './tsconfig.json',
+          entryRoot: './src',
+          outDir: './dist',
           include: ['src'],
           exclude: ['dist', 'node_modules', 'src/stillflow-examples']
         })
