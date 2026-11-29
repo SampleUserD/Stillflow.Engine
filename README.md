@@ -68,7 +68,7 @@ export default defineConfig({
   "compilerOptions": {
     "moduleResolution": "bundler",
     "jsx": "preserve",
-    "jsxImportSource": "stillflow.engine"
+    "jsxImportSource": "@stillflow/engine"
   }
 }
 ```
