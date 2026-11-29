@@ -1,9 +1,9 @@
 # Stillflow
 
-[![npm version](https://img.shields.io/npm/v/stillflow.engine)](https://www.npmjs.com/package/stillflow.engine)
-[![bundle size](https://img.shields.io/bundlephobia/minzip/stillflow.engine)](https://bundlephobia.com/package/stillflow.engine)
-[![dependencies](https://img.shields.io/badge/dependencies-0-brightgreen)](https://npmgraph.js.org/?q=stillflow.engine)
-[![license](https://img.shields.io/npm/l/stillflow.engine)](./LICENSE)
+[![npm version](https://img.shields.io/npm/v/@stillflow/engine)](https://www.npmjs.com/package/@stillflow/engine)
+[![bundle size](https://img.shields.io/bundlephobia/minzip/@stillflow/engine)](https://bundlephobia.com/package/@stillflow/engine)
+[![dependencies](https://img.shields.io/badge/dependencies-0-brightgreen)](https://npmgraph.js.org/?q=@stillflow/engine)
+[![license](https://img.shields.io/npm/l/@stillflow/engine)](./LICENSE)
 [![CI](https://github.com/SampleUserD/Stillflow.Engine/actions/workflows/ci.yml/badge.svg)](https://github.com/SampleUserD/Stillflow.Engine/actions/workflows/ci.yml)
 
 A headless, transaction-based UI engine with AOT compilation, designed for predictable performance and minimal memory overhead (<3.5 kB gzipped, zero runtime dependencies).
@@ -39,18 +39,18 @@ $$\text{UI} = \text{State} + \text{Projections} + \text{Bindings} + \text{Feedba
 ## Installation
 
 ```bash
-npm install stillflow.engine
+npm install @stillflow/engine
 ```
 
 ### Vite & TypeScript Setup
 
-Configure Vite with the Stillflow AOT compiler plugin and point TypeScript JSX to `stillflow.engine`:
+Configure Vite with the Stillflow AOT compiler plugin and point TypeScript JSX to `@stillflow/engine`:
 
 ```ts
 // vite.config.ts
 import { defineConfig } from 'vite'
-import { stillflow_plugin } from 'stillflow.engine/vite'
-import { dom } from 'stillflow.engine/vms'
+import { stillflow_plugin } from '@stillflow/engine/vite'
+import { dom } from '@stillflow/engine/vms'
 
 export default defineConfig({
   plugins: [
@@ -85,7 +85,7 @@ export default defineConfig({
 Wrap your JSX tree in `$()` to compile it into direct DOM operations, and trigger updates explicitly via a commit function:
 
 ```tsx
-import { runtime } from 'stillflow.engine'
+import { runtime } from '@stillflow/engine'
 
 const { $ } = runtime
 
@@ -112,7 +112,7 @@ const update = $(
 Use `FlushableCollection` for $O(\log n)$ list operations and pass `[handler, item]` tuples to `sf:*` events to avoid per-row closure allocations:
 
 ```tsx
-import { collections, runtime } from 'stillflow.engine'
+import { collections, runtime } from '@stillflow/engine'
 
 const { $, $index } = runtime
 
