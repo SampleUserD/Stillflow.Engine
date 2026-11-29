@@ -1,0 +1,100 @@
+{
+  "name": "@stillflow/engine",
+  "version": "1.0.1",
+  "description": "A headless, transaction-based UI engine with AOT compilation.",
+  "type": "module",
+  "main": "./dist/index.es.js",
+  "module": "./dist/index.es.js",
+  "types": "./dist/index.d.ts",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.es.js",
+      "require": "./dist/index.cjs.js"
+    },
+    "./jsx-runtime": {
+      "types": "./dist/jsx-runtime.d.ts"
+    },
+    "./core": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.es.js",
+      "require": "./dist/index.cjs.js"
+    },
+    "./runtime": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.es.js",
+      "require": "./dist/index.cjs.js"
+    },
+    "./collections": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.es.js",
+      "require": "./dist/index.cjs.js"
+    },
+    "./operators": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.es.js",
+      "require": "./dist/index.cjs.js"
+    },
+    "./vite": {
+      "types": "./dist/vite.plugin.d.ts",
+      "import": "./dist/vite.es.js",
+      "require": "./dist/vite.cjs.js"
+    },
+    "./vms": {
+      "types": "./dist/targets.index.d.ts",
+      "import": "./dist/vms.es.js",
+      "require": "./dist/vms.cjs.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "keywords": [
+    "ui",
+    "framework",
+    "transactional",
+    "aot",
+    "headless",
+    "typescript",
+    "dom"
+  ],
+  "author": "SampleUserD",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/SampleUserD/Stillflow.Engine.git"
+  },
+  "bugs": {
+    "url": "https://github.com/SampleUserD/Stillflow.Engine/issues"
+  },
+  "homepage": "https://github.com/SampleUserD/Stillflow.Engine#readme",
+  "scripts": {
+    "dev": "vite",
+    "build": "node -e \"fs.rmSync('dist', { recursive: true, force: true })\" && vite build",
+    "debug": "vite --debug",
+    "test": "vitest run",
+    "prepublishOnly": "npm run build"
+  },
+  "devDependencies": {
+    "@babel/core": "^8.1.4",
+    "@types/babel__core": "^7.20.5",
+    "@types/node": "^26.6.6",
+    "happy-dom": "^21.0.4",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.0",
+    "vite-plugin-dts": "^5.1.2",
+    "vitest": "^5.1.2"
+  },
+  "peerDependencies": {
+    "@babel/core": "^8.1.2",
+    "@types/babel__core": "^7.20.5",
+    "vite": "^8.3.8"
+  },
+  "peerDependenciesMeta": {
+    "@types/babel__core": {
+      "optional": true
+    }
+  }
+}

@@ -1,0 +1,12 @@
+.dist/
+dist/
+output/
+node_modules/
+css/
+*.css
+*.html
+*.txt
+*.tgz
+*.exe
+*.tsbuildinfo
+!examples/demo/index.html
