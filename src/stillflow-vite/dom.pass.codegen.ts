@@ -175,13 +175,15 @@ export function generate_dom(builder: BytecodeBuilder): GeneratedCode {
           const call_slot = stream[pointer++]
           const properties_count = stream[pointer++]
 
-          const property_pairs: string[] = []
+          const keys: string[] = []
+          const properties: string[] = []
 
           for (let index = 0; index < properties_count; index++) {
             const key = interner.get(stream[pointer++] as InternId)
             const expression = interner.get(stream[pointer++] as InternId)
 
-            property_pairs.push(`${JSON.stringify(key)}: ${expression}`)
+            keys.push(key)
+            properties.push(expression)
           }
 
           const component_name = interner.get(component_name_id)
@@ -193,10 +195,12 @@ export function generate_dom(builder: BytecodeBuilder): GeneratedCode {
             emit_component_function(builder.chunks[chunk_id], component_name, interner)
           }
 
+          const args = properties.join(', ')
+
           if (parent_slot !== -1) {
-            lines.push(`const __s${call_slot} = __comp_${component_name}(${dom_ref(parent_slot)}, { ${property_pairs.join(', ')} })`)
+            lines.push(`const __s${call_slot} = __comp_${component_name}(${dom_ref(parent_slot)}, ${args})`)
           } else {
-            lines.push(`const __s${call_slot} = __comp_${component_name}(null, { ${property_pairs.join(', ')} })`)
+            lines.push(`const __s${call_slot} = __comp_${component_name}(null, ${args})`)
           }
 
           break
@@ -207,16 +211,18 @@ export function generate_dom(builder: BytecodeBuilder): GeneratedCode {
           const call_mask = stream[pointer++]
           const properties_count = stream[pointer++]
 
-          const property_pairs: string[] = []
+          const properties: string[] = []
 
           for (let index = 0; index < properties_count; index++) {
-            const key = interner.get(stream[pointer++] as InternId)
+            stream[pointer++]
             const expression = interner.get(stream[pointer++] as InternId)
 
-            property_pairs.push(`${JSON.stringify(key)}: ${expression}`)
+            properties.push(expression)
           }
 
-          lines.push(wrap_dirty(`__s${call_slot}.patch({ ${property_pairs.join(', ')} })`, call_mask))
+          const args = properties.join(', ')
+
+          lines.push(wrap_dirty(`__s${call_slot}.patch(${args})`, call_mask))
 
           break
         }
@@ -431,7 +437,7 @@ export function generate_dom(builder: BytecodeBuilder): GeneratedCode {
       throw new Error(`Chunk #${target_chunk.id} ("${component_name}") has multiple DOM roots`)
     }
 
-    const params = ['$parent', '$props']
+    const params = ['$parent']
 
     const captures = target_chunk.captures.filter(name => params.includes(name) === false)
 
@@ -439,14 +445,14 @@ export function generate_dom(builder: BytecodeBuilder): GeneratedCode {
     const patch_body = emit_stream(target_chunk.patch, interner)
 
     const has_properties = captures.length > 0
-    const properties_list = captures.join(', ')
+    const properties_list = captures.map(name => `__cap_${name} = ${name}`).join(', ')
 
-    const properties_init = has_properties ? `let { ${properties_list} } = $props;` : String()
+    const properties_init = has_properties ? `let ${properties_list};` : String()
 
-    const dirty_prologue = emit_dirty_prologue(target_chunk.captures, (name, bit) => `if (${name} !== $props.${name}) { ${name} = $props.${name}; __dirty |= ${bit}; }`)
+    const dirty_prologue = emit_dirty_prologue(captures, (name, bit) => `if (${name} !== __cap_${name}) { __cap_${name} = ${name}; __dirty |= ${bit}; }`)
 
     const code = `
-      function __comp_${component_name}(${params.join(', ')}) {
+      function __comp_${component_name}(${params.join(', ')}, ${captures.join(', ')}) {
         ${properties_init}
         ${mount_body.join('\n   ')}
 
@@ -456,7 +462,7 @@ export function generate_dom(builder: BytecodeBuilder): GeneratedCode {
 
         return {
           element: ${dom_ref(target_chunk.root_slots[0])},
-          patch($props) {
+          patch(${captures.join(', ')}) {
             ${dirty_prologue.join('\n      ')}
             ${patch_body.join('\n      ')}
           }

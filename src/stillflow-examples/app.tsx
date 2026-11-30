@@ -1,4 +1,4 @@
-import { core, operators, runtime, collections } from "stillflow.engine"
+import { core, operators, runtime, collections } from "@stillflow/engine"
 import { buildData } from "./data"
 
 const { Stillflow, State, Batcher } = core
@@ -176,19 +176,19 @@ function on_remove(_: MouseEvent, it: number) {
   controller.remove(it)
 }
 
-function BenchmarkApplicationTableRow(item: [BenchmarkItem, number]) {
+function BenchmarkApplicationTableRow(id: number, label: string, index: number, classname: string) {
   return (
-    <tr class={controller.is_selected(item[1]) ? "danger" : String()}>
+    <tr class={classname}>
       <td class="col-md-1">
-        {item[0].id}
+        {id}
       </td>
       <td class="col-md-4">
-        <a sf: click={[on_select, item[1]] as const}>
-          {item[0].label}
+        <a sf: click={[on_select, index] as const}>
+          {label}
         </a>
       </td>
       <td class="col-md-1">
-        <a sf: click={[on_remove, item[1]] as const}>
+        <a sf: click={[on_remove, index] as const}>
           <span aria-hidden="true" class="glyphicon glyphicon-remove" />
         </a>
       </td>
@@ -202,7 +202,7 @@ function BenchmarkApplicationTable() {
     <table class="table table-hover table-striped test-data">
       <tbody>
         <for select={controller.items}>
-          <BenchmarkApplicationTableRow item={[$it, $index]} />
+          <BenchmarkApplicationTableRow id={$it.id} label={$it.label} index={$index} classname={controller.is_selected($index) ? "danger" : String()} />
         </for>
       </tbody>
     </table>
