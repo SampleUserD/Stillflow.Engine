@@ -10,8 +10,6 @@ export function __delegate(el: Element, event_name: string, handler: any): void 
 
       const key = `__sf_${event_name}`
 
-      console.log(key, target)
-
       while (target && target !== document) {
         const h = target[key]
 
