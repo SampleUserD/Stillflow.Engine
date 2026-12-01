@@ -5,7 +5,16 @@ import * as serializator from './stillflow-serialize/index.js'
 
 import operators from './stillflow/operators.js'
 
-export { delegate_event } from '@/stillflow-runtime/utilities/delegate-event.js'
-export { reconcile_list } from '@/stillflow-runtime/utilities/reconcile-list.js'
-export { reconcile_if } from '@/stillflow-runtime/utilities/reconcile-if.js'
+export {
+  __delegate,
+  __mount_for_anchored,
+  __mount_for_exclusive,
+  __mount_if_anchored,
+  __mount_if_exclusive,
+  __patch_for_anchored,
+  __patch_for_exclusive,
+  __patch_if_anchored,
+  __patch_if_exclusive
+} from '@/stillflow-runtime/utilities'
+
 export { operators, collections, runtime, core, serializator }

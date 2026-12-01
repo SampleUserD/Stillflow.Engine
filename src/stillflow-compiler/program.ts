@@ -1,0 +1,81 @@
+export type RegId = number
+export type ExprId = number
+export type BlueprintId = number
+export type SubProgramId = number
+
+export type BlueprintNode =
+  | {
+    readonly kind: 'el',
+    readonly tag: string,
+    readonly static_attrs: Readonly<Record<string, string>>,
+    readonly children: readonly BlueprintNode[]
+  }
+  | { readonly kind: 'text', readonly value: string }
+  | { readonly kind: 'slot' }
+
+export interface ProgramModule {
+  readonly version: 1
+  readonly entry: SubProgramId
+  readonly blueprints: readonly { readonly id: BlueprintId, readonly root: BlueprintNode }[]
+  readonly expressions: readonly { readonly id: ExprId, readonly code: string }[]
+  readonly subprograms: readonly SubProgram[]
+}
+
+export interface SubProgram {
+  readonly id: SubProgramId
+  readonly parent_id: SubProgramId | null
+  readonly kind: 'root' | 'for_item' | 'if_branch' | 'component_slot'
+  readonly register_count: number
+  readonly root_regs: readonly RegId[]
+  readonly locals: readonly { readonly var_name: string, readonly init_expr_id: ExprId }[]
+  readonly mount: readonly MountOp[]
+  readonly patch: readonly PatchOp[]
+}
+
+export type MountOp =
+  | { readonly op: 'CREATE_EL', readonly dst: RegId, readonly tag: string }
+  | { readonly op: 'INSTANTIATE_BLUEPRINT', readonly dst: RegId, readonly blueprint_id: BlueprintId }
+  | { readonly op: 'CHILD_AT', readonly dst: RegId, readonly src: RegId, readonly index_path: readonly number[] }
+  | { readonly op: 'CREATE_STATIC_TEXT', readonly dst: RegId, readonly text: string }
+  | { readonly op: 'CREATE_DYN_TEXT', readonly dst: RegId, readonly expr_id: ExprId }
+  | { readonly op: 'CREATE_ANCHOR', readonly dst: RegId }
+  | { readonly op: 'APPEND', readonly parent: RegId, readonly child: RegId }
+  | { readonly op: 'SET_STATIC_ATTR', readonly target: RegId, readonly name: string, readonly value: string }
+  | { readonly op: 'SET_DYN_ATTR', readonly target: RegId, readonly name: string, readonly expr_id: ExprId }
+  | { readonly op: 'SET_TEXT'; readonly target: RegId; readonly expr_id: ExprId }
+  | {
+    readonly op: 'BIND_EVENT',
+    readonly target: RegId,
+    readonly event_name: string,
+    readonly handler_expr_id: ExprId,
+    readonly delegated: boolean,
+  }
+  | {
+    readonly op: 'MOUNT_FOR',
+    readonly mode: 'exclusive' | 'anchored',
+    readonly anchor: RegId, // родительский контейнер при 'exclusive' или CREATE_ANCHOR при 'anchored'
+    readonly collection_expr_id: ExprId,
+    readonly item_program_id: SubProgramId,
+  }
+  | {
+    readonly op: 'MOUNT_IF',
+    readonly mode: 'exclusive' | 'anchored',
+    readonly anchor: RegId,
+    readonly branches: readonly { readonly condition_expr_id: ExprId | null, readonly branch_program_id: SubProgramId }[],
+  }
+  | {
+    readonly op: 'MOUNT_COMPONENT',
+    readonly anchor: RegId,
+    readonly component_expr_id: ExprId,
+    readonly props: readonly { readonly name: string, readonly expr_id: ExprId, readonly dirty_bit: number }[],
+  }
+
+export type PatchOp =
+  | { readonly op: 'GUARD_DIRTY', readonly mask: number, readonly skip_count: number }
+  | { readonly op: 'PATCH_TEXT', readonly target: RegId, readonly expr_id: ExprId }
+  | { readonly op: 'PATCH_ATTR', readonly target: RegId, readonly name: string, readonly expr_id: ExprId }
+
+  | { readonly op: 'PATCH_FOR', readonly mode: 'exclusive' | 'anchored', readonly anchor: RegId, readonly collection_expr_id: ExprId, readonly item_program_id: SubProgramId }
+  | { readonly op: 'PATCH_FOR', readonly mode: 'exclusive' | 'anchored', readonly anchor: RegId, readonly collection_expr_id: ExprId, readonly item_program_id: SubProgramId }
+  | { readonly op: 'PATCH_IF', readonly mode: 'exclusive' | 'anchored', readonly anchor: RegId, readonly branches: readonly { readonly condition_expr_id: ExprId | null, readonly branch_program_id: SubProgramId }[] }
+  | { readonly op: 'PATCH_COMPONENT', readonly anchor: RegId, readonly dirty_mask: number }

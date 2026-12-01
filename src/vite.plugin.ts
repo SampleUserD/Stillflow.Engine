@@ -1,8 +1,8 @@
-import transformer from './stillflow-vite/targets.plugin'
+import transformer from './stillflow-compiler/targets.plugin'
 
 import type { Plugin } from "vite"
 import { transformAsync } from "@babel/core"
-import { Options } from '@/stillflow-vite/vm-abstract'
+import { Options } from '@/stillflow-compiler/abstracts'
 
 export function stillflow_plugin(options: Options): Plugin {
   return {
