@@ -7,8 +7,8 @@ export interface BranchSpec {
 }
 
 interface IfState {
-  active: number;
-  inst: CompiledInstance | null;
+  active: number
+  inst: CompiledInstance | null
 }
 
 const if_states = new WeakMap<Node, IfState>();
@@ -20,12 +20,14 @@ function sync_if(
   branches: readonly BranchSpec[]
 ): void {
   let state = if_states.get(key);
+
   if (!state) {
     state = { active: -1, inst: null };
     if_states.set(key, state);
   }
 
   let matched = -1;
+
   for (let i = 0; i < branches.length; i++) {
     const cond = branches[i].cond;
     if (cond === null || cond()) {
@@ -48,9 +50,12 @@ function sync_if(
 
   // Монтируем новую совпавшую ветку
   state.active = matched;
+
   if (matched !== -1) {
     const inst = branches[matched].render();
+
     state.inst = inst;
+
     insert_roots(parent, inst.root, before);
   }
 }

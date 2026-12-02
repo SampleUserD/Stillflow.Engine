@@ -68,7 +68,7 @@ export function create_control_flow_handlers(get_table: () => LoweringDispatchTa
   const on_if: TransitionHandler = (node, context) => {
     if (node.type !== "if") return null;
 
-    const { anchor_reg } = resolve_anchor(context, true);
+    const { anchor_reg } = resolve_anchor(context, false);
 
     const branches = node.branches.map(branch => {
       return {
