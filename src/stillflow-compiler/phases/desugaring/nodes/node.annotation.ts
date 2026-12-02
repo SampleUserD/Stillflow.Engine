@@ -35,8 +35,10 @@ export interface PropertyAccessPath {
   readonly path: string[]
 }
 
+export type SugarType = Nodes['kind'] | 'if' | 'for'
+
 export interface NodeVerdicts {
-  readonly kind: Nodes['kind'] | 'if' | 'for',
+  readonly kind: SugarType,
   readonly is_static_subtree: boolean
   readonly can_clone_template: boolean
   readonly has_dynamic_bindings: boolean

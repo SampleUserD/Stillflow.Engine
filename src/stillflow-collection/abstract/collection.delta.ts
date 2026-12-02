@@ -5,6 +5,7 @@ export type Delta<T> = {
   swaps: Map<LogicalIndex, LogicalIndex>,
   update_ids: LogicalIndex[],
   update_items: T[]
+  update_keys: string[]
   removes: Set<LogicalIndex>,
   replaces: boolean,
   clears: boolean
@@ -14,6 +15,7 @@ export function clear_delta<T>(delta: Delta<T>): void {
   delta.addes = 0
   delta.update_ids.length = 0
   delta.update_items.length = 0
+  delta.update_keys.length = 0
   delta.swaps.clear()
   delta.removes.clear()
   delta.replaces = false

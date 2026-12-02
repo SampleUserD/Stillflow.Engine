@@ -16,7 +16,7 @@ export type BlueprintNode =
 export interface ProgramModule {
   readonly version: 1
   readonly entry: SubProgramId
-  readonly blueprints: readonly { readonly id: BlueprintId, readonly root: BlueprintNode }[]
+  readonly templates: readonly string[]
   readonly expressions: readonly { readonly id: ExprId, readonly code: string }[]
   readonly subprograms: readonly SubProgram[]
 }
@@ -27,9 +27,16 @@ export interface SubProgram {
   readonly kind: 'root' | 'for_item' | 'if_branch' | 'component_slot'
   readonly register_count: number
   readonly root_regs: readonly RegId[]
-  readonly locals: readonly { readonly var_name: string, readonly init_expr_id: ExprId }[]
+  readonly locals: SubProgramLocal[]
   readonly mount: readonly MountOp[]
   readonly patch: readonly PatchOp[]
+  readonly field_masks?: Readonly<Record<string, number>>
+}
+
+export interface SubProgramLocal {
+  readonly name: string;
+  readonly expr_id: number;
+  readonly mask: number
 }
 
 export type MountOp =
@@ -43,6 +50,8 @@ export type MountOp =
   | { readonly op: 'SET_STATIC_ATTR', readonly target: RegId, readonly name: string, readonly value: string }
   | { readonly op: 'SET_DYN_ATTR', readonly target: RegId, readonly name: string, readonly expr_id: ExprId }
   | { readonly op: 'SET_TEXT'; readonly target: RegId; readonly expr_id: ExprId }
+  | { readonly op: 'SET_SPREAD'; readonly target: RegId; readonly expr_id: ExprId }
+  | { readonly op: 'CLONE_TEMPLATE', readonly destination: RegId, readonly template_id: number }
   | {
     readonly op: 'BIND_EVENT',
     readonly target: RegId,
@@ -69,13 +78,14 @@ export type MountOp =
     readonly component_expr_id: ExprId,
     readonly props: readonly { readonly name: string, readonly expr_id: ExprId, readonly dirty_bit: number }[],
   }
+  | { readonly op: 'PATCH_TEXT', readonly target: RegId, readonly expr_id: ExprId }
 
 export type PatchOp =
   | { readonly op: 'GUARD_DIRTY', readonly mask: number, readonly skip_count: number }
   | { readonly op: 'PATCH_TEXT', readonly target: RegId, readonly expr_id: ExprId }
   | { readonly op: 'PATCH_ATTR', readonly target: RegId, readonly name: string, readonly expr_id: ExprId }
-
   | { readonly op: 'PATCH_FOR', readonly mode: 'exclusive' | 'anchored', readonly anchor: RegId, readonly collection_expr_id: ExprId, readonly item_program_id: SubProgramId }
   | { readonly op: 'PATCH_FOR', readonly mode: 'exclusive' | 'anchored', readonly anchor: RegId, readonly collection_expr_id: ExprId, readonly item_program_id: SubProgramId }
   | { readonly op: 'PATCH_IF', readonly mode: 'exclusive' | 'anchored', readonly anchor: RegId, readonly branches: readonly { readonly condition_expr_id: ExprId | null, readonly branch_program_id: SubProgramId }[] }
   | { readonly op: 'PATCH_COMPONENT', readonly anchor: RegId, readonly dirty_mask: number }
+  | { readonly op: 'PATCH_SPREAD', readonly target: number, readonly expr_id: number }

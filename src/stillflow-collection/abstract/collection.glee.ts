@@ -46,6 +46,8 @@ export abstract class GleeCollection<T> implements PhysicalCollection<T>, Logica
     this.$remove_range(this.$to_physical(left), this.$to_physical(right))
   }
 
+  public abstract for_each(site: (item: T, index: number) => void): void
+
   public abstract add(value: T): void
 
   public abstract attach(value: T[]): void

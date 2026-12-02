@@ -56,7 +56,7 @@ const partition_attributes = fold<Attributes, { events: EventBinding[], attribut
 )
 
 export const desugar_attributes_and_events_pass: DesugarStep = (wrapper, context) => {
-  if (wrapper.node.kind !== 'Element' && wrapper.node.kind !== 'Component') {
+  if (wrapper.node.kind !== 'Element') {
     return wrapper
   }
 
