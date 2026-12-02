@@ -147,6 +147,22 @@ export class FenwickCollection<T> extends GleeCollection<T> {
     this.attach(items)
   }
 
+  public for_each(site: (item: T, index: number) => void): void {
+    if (this._removes.size === 0) {
+      for (let index = this._shift, size = this._data.length; index < size; index++) {
+        site(this._data[index], index - this._shift)
+      }
+    } else {
+      let logical: number = this._shift
+
+      for (let physical = this._shift, size = this._data.length; physical < size; physical++) {
+        if (this._removes.has(physical) === false) {
+          site(this._data[logical], logical++ - this._shift)
+        }
+      }
+    }
+  }
+
   public $remove(id: PhysicalIndex): void {
     if (this._removes.has(id) === false) {
       this._tree.add(id, FenwickCollection.REMOVE_COUNT)

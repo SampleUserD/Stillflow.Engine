@@ -1,1 +1,1 @@
-export { target_dom as dom } from "@/stillflow-vite/dom.target"
+export { target_dom as dom } from "@/stillflow-compiler/targets/dom.target"

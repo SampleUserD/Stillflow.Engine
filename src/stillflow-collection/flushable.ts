@@ -9,6 +9,7 @@ export class FlushableCollection<T> implements Flusher<T> {
   private _front: Delta<T> = {
     addes: 0,
     swaps: new Map(),
+    update_keys: [],
     update_ids: [],
     update_items: [],
     removes: new Set(),
@@ -19,6 +20,7 @@ export class FlushableCollection<T> implements Flusher<T> {
   private _back: Delta<T> = {
     addes: 0,
     swaps: new Map(),
+    update_keys: [],
     update_ids: [],
     update_items: [],
     removes: new Set(),
@@ -62,6 +64,12 @@ export class FlushableCollection<T> implements Flusher<T> {
     this.touch(index)
   }
 
+  public mutate_field<K extends keyof T & string>(index: number, key: K, mutator: (value: T[K]) => T[K]): void {
+    this._base.mutate(as_logical(index), value => value[key] = mutator(value[key]))
+
+    this.touch_field(index, key)
+  }
+
   public shrink(): void {
     this._base.shrink()
   }
@@ -75,6 +83,14 @@ export class FlushableCollection<T> implements Flusher<T> {
     const index = this._base.$to_logical(as_physical(id))
 
     this._front.update_ids.push(index)
+    this._front.update_items.push(this._base.at(index))
+  }
+
+  public touch_field(id: number, key: keyof T & string): void {
+    const index = this._base.$to_logical(as_physical(id))
+
+    this._front.update_ids.push(index)
+    this._front.update_keys.push(key)
     this._front.update_items.push(this._base.at(index))
   }
 
@@ -114,6 +130,10 @@ export class FlushableCollection<T> implements Flusher<T> {
     this._front.clears = true
     this._front.addes = items.length
     this._base.deserialize(items)
+  }
+
+  public for_each(site: (item: T, index: number) => void): void {
+    this._base.for_each(site)
   }
 
   public flush(): Delta<T> {

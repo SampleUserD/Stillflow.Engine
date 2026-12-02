@@ -121,10 +121,10 @@ class BenchmarkApplicationController {
 
   public update() {
     const length = this._view.items.size
-    const mutator = (item: BenchmarkItem) => item.label += ` !!!`
+    const mutator = (label: BenchmarkItem['label']) => label + ` !!!`
 
     for (let id = 0; id < length; id += 10) {
-      this._view.items.mutate(id, mutator)
+      this._view.items.mutate_field(id, 'label', mutator)
     }
 
     this._stillflow.commit()

@@ -69,6 +69,12 @@ export class ArrayCollection<T> extends GleeCollection<T> {
     this._data.length = 0
   }
 
+  public for_each(site: (item: T, index: number) => void): void {
+    for (let index = 0, size = this._data.length; index < size; index++) {
+      site(this._data[index], index)
+    }
+  }
+
   public get $size(): number {
     return this._data.length
   }

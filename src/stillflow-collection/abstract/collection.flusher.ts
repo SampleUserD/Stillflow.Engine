@@ -18,6 +18,8 @@ export interface Flusher<T> extends SerializableCollection<T> {
 
   mutate(id: number, mutator: (value: T) => void): void
 
+  for_each(site: (item: T, index: number) => void): void
+
   attach(value: T[]): void
 
   remove(id: number): void
