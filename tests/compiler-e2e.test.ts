@@ -225,7 +225,7 @@ describe('Stillflow Compiler E2E (JSDOM + Runtime)', () => {
 
     const src = `
       function App() {
-        const handle = (id: number) => clicked.push(id);
+        const handle = (_: any, id: number) => clicked.push(id);
         return $(
           <ul>
             <for select={rows}>
