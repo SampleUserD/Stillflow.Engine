@@ -27,33 +27,39 @@ function sync_for<T>(
   // 1. Первичное монтирование или полная замена (deserialize)
   if (is_initial || delta.replaces) {
     adapter.clear_all(parent, exclusive);
+
     const len = source.size;
-    if (len === 0) return;
+
+    if (len === 0) {
+      return;
+    }
 
     const target = len > 1 ? document.createDocumentFragment() : parent;
     const target_before = target === parent ? before : null;
+
     source.for_each((item, i) => {
       adapter!.mount_item(target, target_before, item, i);
-    });
+    })
+
     if (target !== parent) {
       parent.insertBefore(target, before);
     }
-    return;
   }
 
   // 2. Полная очистка (clear)
   if (delta.clears) {
-    adapter.clear_all(parent, exclusive);
-    return;
+    adapter.clear_all(parent, exclusive)
   }
 
   // 3. Удаления, перестановки, точечные патчи
   if (delta.removes.size > 0) {
     adapter.remove_indices(parent, delta.removes);
   }
+
   if (delta.swaps.size > 0) {
     delta.swaps.forEach((j, i) => adapter!.swap_items(parent, i, j));
   }
+
   for (let k = 0; k < delta.update_ids.length; k++) {
     adapter.patch_at(delta.update_ids[k], delta.update_keys[k], delta.update_items[k]);
   }
@@ -64,9 +70,11 @@ function sync_for<T>(
     const start = len - delta.addes;
     const target = delta.addes > 1 ? document.createDocumentFragment() : parent;
     const target_before = target === parent ? before : null;
+
     for (let i = start; i < len; i++) {
       adapter.append_item(target, target_before, source.at(i), i);
     }
+
     if (target !== parent) {
       parent.insertBefore(target, before);
     }

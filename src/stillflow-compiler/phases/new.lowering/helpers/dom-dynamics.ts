@@ -103,7 +103,7 @@ export function build_blueprint_html(node: CollectedNode): string {
     const tag = ast.tag
     const attributes = ast.attributes
       .filter(attribute => attribute.type === 'boolean' || attribute.type === 'static')
-      .map((attribute: any) => ` ${attribute.name}=${escape_html(attribute.value)}`)
+      .map((attribute: any) => ` ${attribute.name}="${escape_html(attribute.value)}"`)
       .join(String())
     const content = node.children
       .map(build_blueprint_html)

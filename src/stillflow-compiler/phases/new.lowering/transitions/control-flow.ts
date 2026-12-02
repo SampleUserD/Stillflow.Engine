@@ -60,7 +60,7 @@ export function create_control_flow_handlers(get_table: () => LoweringDispatchTa
     const item_program_id = compile_child_subprogram(node.children, "for_item", context, for_id)
 
     context.builder.subprogram.emit_mount({ op: "MOUNT_FOR", anchor: anchor_reg, mode, collection_expr_id, item_program_id })
-    context.builder.subprogram.emit_guarded_patch(node.dirty.mask, [{ op: "PATCH_FOR", anchor: anchor_reg, mode, collection_expr_id, item_program_id }])
+    context.builder.subprogram.emit_patch({ op: "PATCH_FOR", anchor: anchor_reg, mode, collection_expr_id, item_program_id })
 
     return mode === "anchored" ? anchor_reg : null;
   };
@@ -79,7 +79,7 @@ export function create_control_flow_handlers(get_table: () => LoweringDispatchTa
 
     context.builder.subprogram.emit_mount({ op: "MOUNT_IF", anchor: anchor_reg, branches, mode: 'anchored' })
 
-    context.builder.subprogram.emit_guarded_patch(node.dirty.mask, [{ op: "PATCH_IF", anchor: anchor_reg, branches, mode: 'anchored' }])
+    context.builder.subprogram.emit_patch({ op: "PATCH_IF", anchor: anchor_reg, branches, mode: 'anchored' })
 
     return anchor_reg
   }

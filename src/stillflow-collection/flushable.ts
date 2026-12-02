@@ -83,7 +83,6 @@ export class FlushableCollection<T> implements Flusher<T> {
     const index = this._base.$to_logical(as_physical(id))
 
     this._front.update_ids.push(index)
-    this._front.update_keys.push('*')
     this._front.update_items.push(this._base.at(index))
   }
 

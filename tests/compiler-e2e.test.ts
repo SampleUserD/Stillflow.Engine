@@ -6,7 +6,6 @@ import {
   __patch_for_exclusive,
   __mount_if,
   __patch_for,
-  __mount_if_anchored,
   __patch_if,
   __mount_for,
 } from '@stillflow/engine';
@@ -74,7 +73,6 @@ function mount_compiled<TScope extends Record<string, unknown>>(
     __patch_for_exclusive,
     __mount_for,
     __patch_for,
-    __mount_if_anchored,
     __mount_if,
     __patch_if,
     __delegate,

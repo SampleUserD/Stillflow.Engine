@@ -37,7 +37,7 @@ export function __delegate_list(container: Element, event_name: string, prop: st
     while (cur && cur !== container) {
       const h = cur[prop];
       if (h !== undefined) {
-        if (Array.isArray(h)) h[0](h[1], e);
+        if (Array.isArray(h)) h[0](e, h[1]);
         else h(e);
         return;
       }
