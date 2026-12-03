@@ -8,9 +8,11 @@ import {
   __patch_for,
   __patch_if,
   __mount_for,
-} from '@stillflow/engine';
-import { __delegate, __delegate_list } from '@stillflow/engine';
-import { collections } from '@stillflow/engine';
+  __mount_component,
+  __patch_component
+} from '@/index';
+import { __delegate, __delegate_list } from '@/index';
+import { collections } from '@/index';
 
 import * as node_module from 'node:module'
 import * as fs from 'node:fs'
@@ -77,6 +79,8 @@ function mount_compiled<TScope extends Record<string, unknown>>(
     __patch_if,
     __delegate,
     __delegate_list,
+    __mount_component,
+    __patch_component,
     ...scope,
   };
 
@@ -97,6 +101,7 @@ function mount_compiled<TScope extends Record<string, unknown>>(
     dom,
     container,
     patch: (dirty = -1) => patch(dirty),
+    compiled_js,
     cleanup: () => {
       (globalThis as any).document = prev_doc;
     },
@@ -160,7 +165,7 @@ describe('Stillflow Compiler E2E (JSDOM + Runtime)', () => {
     }
   });
 
-  it('2. Точечно обновляет только изменённое поле по ключу touch(id, "label") без трогания className', () => {
+  it('2. Точечно обновляет только изменённое поле по ключу touch_field(id, "label") без трогания className', () => {
     const rows = collections.Flushable.fenwick<Row>();
     const state = { selected: 1 };
 
@@ -296,6 +301,56 @@ describe('Stillflow Compiler E2E (JSDOM + Runtime)', () => {
 
       expect(app.container.querySelector('span')).toBeNull();
       expect(app.container.querySelector('em')?.textContent).toBe('Fallback');
+    } finally {
+      app.cleanup();
+    }
+  });
+
+  it('5. Корректно монтирует и обновляет рекурсивный компонент <TreeNode /> на любую глубину', () => {
+    function createFlushable<T>(initial: T[] = []) {
+      const collection = collections.Flushable.fenwick<T>(16)
+
+      collection.attach(initial)
+
+      return collection
+    }
+
+    const code = `
+      function TreeNode(node) {
+        return (
+          <li class="tree-node">
+            <span>{node.title}</span>
+            <if condition={node.children && node.children.size > 0}>
+              <ul>
+                <for select={node.children}>
+                  <TreeNode node={$it} />
+                </for>
+              </ul>
+            </if>
+          </li>
+        );
+      }
+
+      function App() {
+        return $(
+          <ul class="root-tree">
+            <TreeNode node={state.tree} />
+          </ul>
+        );
+      }
+    `;
+
+    const children_l2 = createFlushable([{ title: 'Leaf 1.1', children: null }]);
+    const children_l1 = createFlushable([{ title: 'Branch 1', children: children_l2 }]);
+    const state = {
+      tree: { title: 'Root', children: children_l1 },
+    };
+
+    const app = mount_compiled(code, 'App', { state, createFlushable });
+
+    try {
+      const texts = Array.from(app.container.querySelectorAll('span')).map((el) => el.textContent);
+      expect(texts).toEqual(['Root', 'Branch 1', 'Leaf 1.1']);
     } finally {
       app.cleanup();
     }

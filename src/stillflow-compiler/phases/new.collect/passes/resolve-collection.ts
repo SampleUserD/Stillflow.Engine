@@ -58,6 +58,26 @@ export function resolve_node_collection(node: AnnotatedNode, scope: Frame, colle
     track(`let:${declarartion.name}`, declarartion.initializer)
   }
 
+  if (node.verdicts.kind === 'Component') {
+    const entries = node.desugar_meta.clean_attributes.map(attribute => {
+      if (attribute.type === 'static') {
+        return `${JSON.stringify(attribute.name)}: ${JSON.stringify(attribute.value)}`
+      }
+
+      if (attribute.type === 'boolean') {
+        return `${JSON.stringify(attribute.name)}: true`
+      }
+
+      if (attribute.type === 'expression') {
+        return `${JSON.stringify(attribute.name)}: (${attribute.code})`
+      }
+
+      return `...(${attribute.code})`;
+    })
+
+    track('props', `{ ${entries.join(', ')} }`);
+  }
+
   if (node.desugar_meta.for_specs !== undefined) {
     track('select', node.desugar_meta.for_specs.select_code);
   }

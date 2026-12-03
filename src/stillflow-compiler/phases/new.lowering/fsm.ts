@@ -41,11 +41,14 @@ export type LoweringDispatchTable = Readonly<
 export const TOMBSTONE = -1
 
 export function run_lowering_fsm(table: LoweringDispatchTable, root_nodes: readonly CollectedNode[], builder: BuilderContext): void {
-  const step = (node: CollectedNode, next: Omit<LoweringFSMContext, 'builder' | 'step'>): number | null => {
+  const step = (
+    node: CollectedNode,
+    partial: Omit<LoweringFSMContext, 'builder' | 'step'>
+  ): number | null => {
     const kind = node.annotated.verdicts.kind
-    const handler = table[next.state][kind]
+    const handler = table[partial.state][kind]
 
-    return handler(node, { ...next, builder, step })
+    return handler(node, { ...partial, builder, step })
   }
 
   for (let index = 0; index < root_nodes.length; index++) {

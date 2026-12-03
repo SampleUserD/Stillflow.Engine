@@ -1,8 +1,8 @@
-import { runtime } from "stillflow.engine"
+import { runtime } from "@stillflow/engine"
 
 const { $ } = runtime
 
-function TreeNode(depth: number = 0) {
+function TreeNode(depth: number) {
   return (
     <div>
       <if condition={depth >= 10}>

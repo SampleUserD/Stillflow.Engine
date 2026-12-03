@@ -28,9 +28,11 @@ export const mount_op_tree: BtNode<OpEmitContext & { op: MountOp }> = selector(
       const op = c.op as Extract<MountOp, { op: 'BIND_EVENT' }>;
       const list = c.lifted_acc!;
       const prop = `__sf_ev_${c.sp.id}_${list.length}`;
+
       if (!list.some((e) => e.prop === prop)) {
         list.push({ event_name: op.event_name, prop })
       }
+
       c.out.push(`${c.indent}__s${op.target}.${prop} = ${c.expr(op.handler_expr_id)};`)
     }
   ),
@@ -51,6 +53,12 @@ export const mount_op_tree: BtNode<OpEmitContext & { op: MountOp }> = selector(
       const op = c.op
 
       switch (op.op) {
+        case 'MOUNT_COMPONENT':
+          c.out.push(`const __comp_${op.dst} = __sp_${op.program_id}(${c.expr(op.props_expr_id)});`)
+          break
+        case 'INSERT_ROOT':
+          c.out.push(`${c.helper('__insert_roots')}(__s${op.parent}, __comp_${op.instruction_register}.root, null);`)
+          break
         case 'CLONE_TEMPLATE':
           c.out.push(`${c.indent}const __s${op.destination} = __tpl_${c.uid}_${op.template_id}.cloneNode(true);`)
           break
@@ -155,6 +163,9 @@ export const patch_op_tree: BtNode<OpEmitContext & { op: PatchOp }> = selector(
     (c) => {
       const op = c.op;
       switch (op.op) {
+        case 'PATCH_COMPONENT':
+          c.out.push(`__comp_${op.instruction_register}.patch(__dirty, ${c.expr(op.props_expr_id)});`)
+          break
         case 'PATCH_TEXT':
           c.out.push(`${c.indent}{ const __v = ${c.expr(op.expr_id)}; if (__v !== __prev_${op.expr_id}) { __s${op.target}.data = (__prev_${op.expr_id} = __v) } }`)
           break

@@ -1,4 +1,4 @@
-import { NodePath, PluginPass, Scope, generate, types } from "@babel/core"
+import { NodePath, PluginPass, generate, types } from "@babel/core"
 
 import { Component } from "@/stillflow-compiler/abstracts/vm.target"
 
@@ -12,7 +12,7 @@ function get_function_body(node: types.ArrowFunctionExpression | types.FunctionD
   return [types.toBlock(body)]
 }
 
-export function filter_parameters(nodes: types.FunctionParameter[]): { ids: string[], defaults: Record<string, string> } {
+export function filter_parameters(nodes: types.Node[]): { ids: string[], defaults: Record<string, string> } {
   const params: string[] = []
   const defaults: Record<string, string> = {}
 

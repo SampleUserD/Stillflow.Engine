@@ -22,9 +22,10 @@ export interface ProgramModule {
 }
 
 export interface SubProgram {
+  readonly param_names: readonly string[]
   readonly id: SubProgramId
   readonly parent_id: SubProgramId | null
-  readonly kind: 'root' | 'for_item' | 'if_branch' | 'component_slot'
+  readonly kind: 'root' | 'for_item' | 'if_branch' | 'component_slot' | 'recursive_component'
   readonly register_count: number
   readonly root_regs: readonly RegId[]
   readonly locals: SubProgramLocal[]
@@ -74,11 +75,12 @@ export type MountOp =
   }
   | {
     readonly op: 'MOUNT_COMPONENT',
-    readonly anchor: RegId,
-    readonly component_expr_id: ExprId,
-    readonly props: readonly { readonly name: string, readonly expr_id: ExprId, readonly dirty_bit: number }[],
+    readonly dst: RegId,
+    readonly program_id: SubProgramId,
+    readonly props_expr_id: ExprId,
   }
   | { readonly op: 'PATCH_TEXT', readonly target: RegId, readonly expr_id: ExprId }
+  | { readonly op: 'INSERT_ROOT', readonly parent: RegId, readonly instruction_register: RegId }
 
 export type PatchOp =
   | { readonly op: 'GUARD_DIRTY', readonly mask: number, readonly skip_count: number }
@@ -87,5 +89,5 @@ export type PatchOp =
   | { readonly op: 'PATCH_FOR', readonly mode: 'exclusive' | 'anchored', readonly anchor: RegId, readonly collection_expr_id: ExprId, readonly item_program_id: SubProgramId }
   | { readonly op: 'PATCH_FOR', readonly mode: 'exclusive' | 'anchored', readonly anchor: RegId, readonly collection_expr_id: ExprId, readonly item_program_id: SubProgramId }
   | { readonly op: 'PATCH_IF', readonly mode: 'exclusive' | 'anchored', readonly anchor: RegId, readonly branches: readonly { readonly condition_expr_id: ExprId | null, readonly branch_program_id: SubProgramId }[] }
-  | { readonly op: 'PATCH_COMPONENT', readonly anchor: RegId, readonly dirty_mask: number }
+  | { readonly op: 'PATCH_COMPONENT', readonly instruction_register: RegId, readonly program_id: SubProgramId, readonly props_expr_id: ExprId }
   | { readonly op: 'PATCH_SPREAD', readonly target: number, readonly expr_id: number }

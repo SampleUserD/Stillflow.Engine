@@ -16,7 +16,7 @@ function sync_for<T>(
   factory: ItemFactory<T>
 ): void {
   let adapter = list_adapters.get(state_key) as ListStorageAdapter<T> | undefined;
-  const is_initial = adapter === undefined;
+
   if (!adapter) {
     adapter = create_list_adapter(factory);
     list_adapters.set(state_key, adapter as ListStorageAdapter<unknown>);
@@ -25,7 +25,7 @@ function sync_for<T>(
   const delta = source.flush();
 
   // 1. Первичное монтирование или полная замена (deserialize)
-  if (is_initial || delta.replaces) {
+  if (delta.replaces) {
     adapter.clear_all(parent, exclusive);
 
     const len = source.size;

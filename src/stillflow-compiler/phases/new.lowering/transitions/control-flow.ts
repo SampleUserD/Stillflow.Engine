@@ -5,7 +5,7 @@ import {
   type LoweringDispatchTable,
   type LoweringFSMContext,
   type TransitionHandler,
-} from "../fms"
+} from "../fsm"
 
 /** Инвариант normalize: управляющие конструкции запрещены внутри blueprint */
 export const unreachable_in_blueprint: TransitionHandler = node => {
@@ -84,6 +84,37 @@ export function create_control_flow_handlers(get_table: () => LoweringDispatchTa
     return anchor_reg
   }
 
+  const on_component: TransitionHandler = (node, ctx) => {
+    const recursive_component = node.verdicts.recursive_component
+
+    if (recursive_component === undefined) {
+      return null
+    }
+
+    let target_subprogram_id = ctx.builder.program.get_recursive_sp(recursive_component.name)
+
+    if (target_subprogram_id === undefined) {
+      const recursive_subprogram = ctx.builder.program.create_subprogram('recursive_component', 0)
+
+      recursive_subprogram.set_param_names(recursive_component.parameters)
+
+      target_subprogram_id = recursive_subprogram.id
+
+      ctx.builder.program.register_recursive_sp(recursive_component.name, target_subprogram_id)
+
+      run_lowering_fsm(get_table(), [recursive_component.body], { program: ctx.builder.program, subprogram: recursive_subprogram })
+    }
+
+    const instruction_register = ctx.builder.subprogram.alloc_reg()
+
+    const props_expr_id = node.context.expressions_ids.get('props')!;
+
+    ctx.builder.subprogram.emit_mount({ op: 'MOUNT_COMPONENT', dst: instruction_register, program_id: target_subprogram_id, props_expr_id })
+    ctx.builder.subprogram.emit_patch({ op: 'PATCH_COMPONENT', instruction_register, program_id: target_subprogram_id, props_expr_id })
+
+    return instruction_register
+  }
+
   const on_fragment: TransitionHandler = (node, context) => {
     for (let i = 0; i < node.children.length; i++) {
       const register = context.step(node.children[i], {
@@ -104,5 +135,5 @@ export function create_control_flow_handlers(get_table: () => LoweringDispatchTa
     return null
   }
 
-  return { on_for, on_if, on_fragment }
+  return { on_for, on_if, on_fragment, on_component }
 }

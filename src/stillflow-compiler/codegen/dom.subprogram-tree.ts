@@ -3,6 +3,21 @@ import type { LiftedEvent, OpEmitContext, SpEmitContext } from './behavior-tree/
 import { leaf, selector, type BtNode } from './behavior-tree/core'
 import { mount_op_tree, patch_op_tree } from './dom.ops-tree'
 
+function build_aos_roots_expr(sp: SubProgram): string {
+  const root_set = new Set(sp.root_regs);
+  const comp_regs = new Set<number>();
+
+  for (const op of sp.mount) {
+    if (op.op === 'MOUNT_COMPONENT' && root_set.has(op.dst)) {
+      comp_regs.add(op.dst);
+    }
+  }
+
+  const items = sp.root_regs.map((r) => comp_regs.has(r) ? `__comp_${r}.root` : `__s${r}`);
+
+  return items.length === 1 ? items[0] : `[${items.join(', ')}]`;
+}
+
 function collect_soa_regs(sp: SubProgram): number[] {
   const regs = new Set<number>(sp.root_regs)
 
@@ -77,12 +92,19 @@ function emit_aos_body(ctx: SpEmitContext): void {
   }
 
   // 5. Функция обновления patch(__dirty, __next)
-  const patch_sig = sp.kind === 'for_item' ? '(__dirty, __next)' : '(__dirty)';
+  const patch_sig =
+    sp.kind === 'for_item' || sp.kind === 'recursive_component'
+      ? '(__dirty, __next)'
+      : '(__dirty)'
 
   out.push(`${indent}function patch${patch_sig} {`);
 
   if (sp.kind === 'for_item') {
     out.push(`${indent}  if (__next !== undefined) $it = __next;`);
+  }
+
+  if (sp.kind === 'recursive_component' && sp.param_names.length > 0) {
+    out.push(`${indent}  if (__next !== undefined) [${sp.param_names.join(', ')}] = __next;`);
   }
 
   for (const loc of sp.locals) {
@@ -120,7 +142,7 @@ const soa_for_item_branch: BtNode<SpEmitContext> = leaf(
       ctx.sp.locals.length === 0 &&
       ctx.sp.root_regs.length === 1 &&
       ctx.sp.mount.every(
-        (op) => op.op !== 'MOUNT_FOR' && op.op !== 'MOUNT_IF'
+        (op) => op.op !== 'MOUNT_FOR' && op.op !== 'MOUNT_IF' && op.op !== 'MOUNT_COMPONENT'
       )
     )
   },
@@ -163,6 +185,10 @@ const soa_for_item_branch: BtNode<SpEmitContext> = leaf(
 
     // patch($index, __dirty, $it)
     out.push(`${indent}  function patch($index, __dirty, $it) {`);
+
+    if (sp.kind === 'recursive_component' && sp.param_names !== undefined && sp.param_names.length > 0) {
+      out.push(`${indent}  if (__next !== undefined) [${sp.param_names.join(', ')}] = __next;`);
+    }
 
     emit_patch_instructions(sp, {
       ...ctx,
@@ -208,18 +234,18 @@ const aos_fallback_branch: BtNode<SpEmitContext> = leaf(
   () => true,
   (ctx) => {
     const { sp, indent, out } = ctx;
-    const sig = sp.kind === 'for_item' ? '($it, $index)' : '()';
+    const sig =
+      sp.kind === 'for_item'
+        ? '($it, $index)'
+        : sp.kind === 'recursive_component'
+          ? `([${(sp.param_names || ['__props']).join(', ')}])`
+          : '()';
 
     out.push(`${indent}function __sp_${sp.id}${sig} {`);
 
     emit_aos_body({ ...ctx, indent: indent + '  ' });
 
-    const roots =
-      sp.root_regs.length === 1
-        ? `__s${sp.root_regs[0]}`
-        : `[${sp.root_regs.map((r) => `__s${r}`).join(', ')}]`;
-
-    out.push(`${indent}  return { root: ${roots}, patch };`);
+    out.push(`${indent}  return { root: ${build_aos_roots_expr(sp)}, patch };`);
     out.push(`${indent}}`);
   }
 )

@@ -15,10 +15,15 @@ export class SubProgramBuilder {
   private readonly patch: PatchOp[] = []
 
   private field_masks?: Readonly<Record<string, number>>
+  private param_names?: readonly string[];
 
   private next_reg = 0
 
   constructor(public readonly id: number, public readonly kind: SubProgram['kind'], public readonly parent_id: number | null) { }
+
+  public set_param_names(name: readonly string[]): void {
+    this.param_names = name
+  }
 
   public alloc_reg(): number {
     return this.next_reg++
@@ -87,6 +92,7 @@ export class SubProgramBuilder {
 
   public snapshot(): SubProgram {
     return {
+      param_names: this.param_names,
       id: this.id,
       kind: this.kind,
       parent_id: this.parent_id,
@@ -107,6 +113,8 @@ export class ProgramBuilder {
 
   private next_for: number = 1
 
+  private readonly recursive_sp_by_name = new Map<string, number>();
+
   constructor(public readonly summary: CollectSummary) { }
 
   public register_template(html: string): number {
@@ -120,14 +128,28 @@ export class ProgramBuilder {
     return id
   }
 
+  public has_recursive_sp(name: string): boolean {
+    return this.recursive_sp_by_name.has(name)
+  }
+
+  public register_recursive_sp(name: string, sp_id: number): void {
+    this.recursive_sp_by_name.set(name, sp_id)
+  }
+
+  public get_recursive_sp(name: string): number | undefined {
+    return this.recursive_sp_by_name.get(name)
+  }
+
   public next_for_id(): number {
     return this.next_for++
   }
 
   public create_subprogram(kind: SubProgram['kind'], parent_id: number | null): SubProgramBuilder {
-    const sp = new SubProgramBuilder(this.subprograms.length, kind, parent_id)
-    this.subprograms.push(sp)
-    return sp
+    const subprogram = new SubProgramBuilder(this.subprograms.length, kind, parent_id)
+
+    this.subprograms.push(subprogram)
+
+    return subprogram
   }
 
   public build(entry_program_id: number): ProgramModule {

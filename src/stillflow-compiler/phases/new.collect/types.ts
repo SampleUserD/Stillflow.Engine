@@ -8,6 +8,12 @@ export type DirtyMask = number
 export interface CollectedNodeVerdicts {
   readonly has_subtree_dynamics: boolean
   readonly has_recursive_component: boolean
+
+  readonly recursive_component?: {
+    readonly name: string
+    readonly parameters: readonly string[]
+    readonly body: CollectedNode
+  }
 }
 
 export interface CollectedNodeDirty {

@@ -1,6 +1,6 @@
 import type { CollectedNode } from "@/stillflow-compiler/phases/new.collect/types"
 import type { SubProgramBuilder } from "@/stillflow-compiler/phases/new.lowering/builder"
-import type { RegisterId } from "@/stillflow-compiler/phases/new.lowering/fms"
+import type { RegisterId } from "@/stillflow-compiler/phases/new.lowering/fsm"
 
 function emit_element_dynamics(node: CollectedNode, element_register: RegisterId, builder: SubProgramBuilder): void {
   const { clean_attributes, events, declarations } = node.annotated.desugar_meta

@@ -1,4 +1,4 @@
-import type { TransitionHandler } from "@/stillflow-compiler/phases/new.lowering/fms"
+import type { TransitionHandler } from "@/stillflow-compiler/phases/new.lowering/fsm"
 
 export const on_blueprint_static_text: TransitionHandler = () => null
 

@@ -1,5 +1,5 @@
 import type { CollectedNode } from "@/stillflow-compiler/phases/new.collect/types"
-import type { LoweringFSMContext, RegisterId, TransitionHandler } from "@/stillflow-compiler/phases/new.lowering/fms"
+import type { LoweringFSMContext, RegisterId, TransitionHandler } from "@/stillflow-compiler/phases/new.lowering/fsm"
 import {
   build_blueprint_html,
   emit_element_dynamics_for_live_dom,

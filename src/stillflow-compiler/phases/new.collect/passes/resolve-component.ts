@@ -15,13 +15,11 @@ function wrap_in_parenthesis(expression: string): string {
 }
 
 function is_object_pattern_component(definition: Component, props: Record<string, string>): boolean {
-  const parameters_count = definition.parameters.ids.length + Object.keys(definition.parameters.defaults).length
-
-  if (parameters_count <= 1) {
-    return true
+  if (definition.parameters.ids[0] in props) {
+    return false
   }
 
-  return definition.parameters.ids[0] in props === false
+  return true
 }
 
 function macros_replace(code: string, substitutions: Readonly<Record<string, string>>): string {

@@ -10,7 +10,7 @@ import {
   LOWERING_DISPATCH_TABLE,
 } from '@/stillflow-compiler/phases/new.lowering';
 import { ProgramBuilder } from '@/stillflow-compiler/phases/new.lowering/builder';
-import { run_lowering_fsm } from '@/stillflow-compiler/phases/new.lowering/fms';
+import { run_lowering_fsm } from '@/stillflow-compiler/phases/new.lowering/fsm';
 
 function run_lowering(jsx_code: string) {
   const file = parseSync(`const __v = (${jsx_code});`, {

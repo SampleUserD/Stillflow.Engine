@@ -4,7 +4,7 @@ import type {
 } from "@/stillflow-compiler/phases/new.collect/types"
 import type { ProgramModule } from "@/stillflow-compiler/program"
 import { ProgramBuilder } from "./builder"
-import { run_lowering_fsm, type LoweringDispatchTable } from "./fms"
+import { run_lowering_fsm, type LoweringDispatchTable } from "./fsm"
 import {
   create_control_flow_handlers,
   unreachable_in_blueprint,
@@ -21,7 +21,7 @@ import {
   on_live_static_text,
 } from "./transitions/text-and-expression"
 
-const { on_for, on_if, on_fragment } = create_control_flow_handlers(() => LOWERING_DISPATCH_TABLE)
+const { on_for, on_if, on_component } = create_control_flow_handlers(() => LOWERING_DISPATCH_TABLE)
 
 export const LOWERING_DISPATCH_TABLE: LoweringDispatchTable = {
   top_root: {
@@ -31,7 +31,7 @@ export const LOWERING_DISPATCH_TABLE: LoweringDispatchTable = {
     Expression: on_live_dynamic_text,
     for: on_for,
     if: on_if,
-    Component: on_fragment,
+    Component: on_component,
   },
   blueprint: {
     Element: on_blueprint_element,
@@ -49,7 +49,7 @@ export const LOWERING_DISPATCH_TABLE: LoweringDispatchTable = {
     Expression: on_live_dynamic_text,
     for: on_for,
     if: on_if,
-    Component: on_fragment,
+    Component: on_component,
   },
 }
 

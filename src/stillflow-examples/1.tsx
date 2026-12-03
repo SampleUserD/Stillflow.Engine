@@ -1,6 +1,6 @@
-import { collections, runtime } from "stillflow.engine"
+import { collections, runtime } from "@stillflow/engine"
 
-const { $, $it, $index, $parent } = runtime
+const { $, $it } = runtime
 
 type CategoryData = {
   title: string
@@ -13,12 +13,12 @@ type GroupData = {
 }
 
 // Компонент A: рендерит списки групп (Компонент B)
-function Category(props: { it: CategoryData }) {
+function Category(it: CategoryData) {
   return (
-    <div class="category">
-      <strong>{props.it.title}</strong>
+    <div class="category" style="margin-left: 16px;">
+      <strong>{it.title}</strong>
       <div>
-        <for select={props.it.groups || createFlushable()}>
+        <for select={it.groups || createFlushable()}>
           <SubGroup it={$it} />
         </for>
       </div>
@@ -27,12 +27,12 @@ function Category(props: { it: CategoryData }) {
 }
 
 // Компонент B: замыкает цикл, снова рендеря Компонент A
-function SubGroup(props: { it: GroupData }) {
+function SubGroup(it: GroupData) {
   return (
     <div class="group">
-      <em>{props.it.label}</em>
+      <em>{it.label}</em>
       <div>
-        <for select={props.it.subcategories || createFlushable()}>
+        <for select={it.subcategories || createFlushable()}>
           <Category it={$it} />
         </for>
       </div>
