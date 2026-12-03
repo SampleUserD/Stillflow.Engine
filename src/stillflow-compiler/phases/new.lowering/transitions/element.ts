@@ -16,6 +16,24 @@ function is_exclusive_holder(node: CollectedNode): boolean {
   return kind === 'for' || kind === 'if'
 }
 
+function calculate_dom_index(children: readonly CollectedNode[], to: number): number {
+  const is_dynamic_text_node = (node: CollectedNode) => node.annotated.node.kind === 'DynamicText'
+
+  let offset: number = 0
+
+  for (let index = 0; index < to; index++) {
+    if (is_dynamic_text_node(children[index])) {
+      offset += 2
+    }
+  }
+
+  if (is_dynamic_text_node(children[to])) {
+    offset += 1
+  }
+
+  return to + offset
+}
+
 function mount_element_children_livedom(node: CollectedNode, element_register: RegisterId, context: LoweringFSMContext): void {
   const exclusive = is_exclusive_holder(node)
 
@@ -34,11 +52,13 @@ function mount_element_children_livedom(node: CollectedNode, element_register: R
 
 function mount_element_children_blueprint(node: CollectedNode, element_register: RegisterId, context: LoweringFSMContext): void {
   for (let index = 0; index < node.children.length; index++) {
+    const dom_index = calculate_dom_index(node.children, index)
+
     context.step(node.children[index], {
       state: 'blueprint',
       parent_register: element_register,
       index_path: context.index_path,
-      child_index: index,
+      child_index: dom_index,
       flags: {
         is_exclusive_container: false
       }

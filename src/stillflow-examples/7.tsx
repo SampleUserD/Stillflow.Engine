@@ -9,7 +9,7 @@ function TreeNode(depth: number) {
         <div>Hello last!</div>
       </if>
       <else>
-        <div>Hello {depth}!</div>
+        <div>Hello {depth}! Hello {depth}! Hello {depth}!</div>
         <TreeNode depth={depth + 1} />
       </else>
     </div>

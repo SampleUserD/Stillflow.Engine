@@ -94,7 +94,7 @@ export function build_blueprint_html(node: CollectedNode): string {
   }
 
   if (kind === 'DynamicText' || kind === 'Expression') {
-    return ' '
+    return `<!--<separator:${kind}>--> <!--</separator:${kind}>-->`
   }
 
   const ast = node.annotated.node
