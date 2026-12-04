@@ -162,7 +162,12 @@ const update = $(
             sf: click={[togglePause, {}] as const}
             style="padding: 0.4rem 0.75rem; border-radius: 6px; border: 1px solid #d1d5db; background: #fff; cursor: pointer; font-weight: 500;"
           >
-            {app_state.paused ? '▶ Resume' : '⏸ Pause'}
+            <if condition={app_state.paused}>
+              ▶ Resume
+            </if>
+            <else>
+              ⏸ Pause
+            </else>
           </button>
           <button
             sf: click={[() => mutateRandomTickers(150), {}] as const}
@@ -196,7 +201,12 @@ const update = $(
               <td style="padding: 0.45rem 0.85rem; font-weight: 600;">{$it.symbol}</td>
               <td style="padding: 0.45rem 0.85rem; text-align: right;">{$it.price.toFixed(2)}</td>
               <td style={`padding: 0.45rem 0.85rem; text-align: right; font-weight: 600; color: ${$it.delta >= 0 ? '#16a34a' : '#dc2626'};`}>
-                {$it.delta >= 0 ? `+${$it.delta.toFixed(2)}` : $it.delta.toFixed(2)}
+                <if condition={$it.delta >= 0}>
+                  +{$it.delta.toFixed(2)}
+                </if>
+                <else>
+                  {$it.delta.toFixed(2)}
+                </else>
               </td>
               <td style="padding: 0.45rem 0.85rem; text-align: right; color: #6b7280;">
                 {$it.volume.toLocaleString()}
