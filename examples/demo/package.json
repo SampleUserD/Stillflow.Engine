@@ -12,6 +12,6 @@
     "vite": "^8.3.8"
   },
   "dependencies": {
-    "@stillflow/engine": "file:../../stillflow-engine-1.1.3.tgz"
+    "@stillflow/engine": "^1.1.4"
   }
 }
