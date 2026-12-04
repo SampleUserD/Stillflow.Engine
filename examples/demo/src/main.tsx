@@ -42,9 +42,10 @@ const addThousand = () => {
     batch.push({ id: nextId++, title: `Benchmark Task #${nextId - 1}`, done: false });
   }
   tasks.attach(batch);
+  update();
   const ms = (performance.now() - start).toFixed(2);
   state.set('status', `Appended 1,000 rows in ${ms} ms`);
-  update();
+  update()
 };
 
 const dropTask = (_: any, slot: number) => {
