@@ -94,8 +94,8 @@ function emit_aos_body(ctx: SpEmitContext): void {
   // 5. Функция обновления patch(__dirty, __next)
   const patch_sig =
     sp.kind === 'for_item' || sp.kind === 'recursive_component'
-      ? '(__dirty, __next)'
-      : '(__dirty)'
+      ? '(__dirty = 0x7fffffff, __next)'
+      : '(__dirty = 0x7fffffff)'
 
   out.push(`${indent}function patch${patch_sig} {`);
 
@@ -184,7 +184,7 @@ const soa_for_item_branch: BtNode<SpEmitContext> = leaf(
     }
 
     // patch($index, __dirty, $it)
-    out.push(`${indent}  function patch($index, __dirty, $it) {`);
+    out.push(`${indent}  function patch($index, __dirty = 0x7fffffff, $it) {`);
 
     if (sp.kind === 'recursive_component' && sp.param_names !== undefined && sp.param_names.length > 0) {
       out.push(`${indent}  if (__next !== undefined) [${sp.param_names.join(', ')}] = __next;`);
