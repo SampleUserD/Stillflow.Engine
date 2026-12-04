@@ -149,7 +149,7 @@ const update = $(
 
       <div style="display: flex; flex-wrap: wrap; gap: 0.65rem; align-items: center; justify-content: space-between; border-top: 1px solid #e5e7eb; padding-top: 0.75rem;">
         <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.9rem; flex: 1 1 200px;">
-          <span style="white-space: nowrap;">Async streams: <b>{app_state.streams}</b></span>
+          <span style="white-space: nowrap;">Async streams: <b>{String(app_state.streams)}</b></span>
           <input
             type="range"
             min="1"
