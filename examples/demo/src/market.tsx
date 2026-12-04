@@ -136,9 +136,12 @@ const update = $(
         <div>
           Coalescing ratio:{' '}
           <b>
-            {app_state.rendered_frames > 0
-              ? (app_state.raw_commits / app_state.rendered_frames).toFixed(1)
-              : '1.0'}
+            <if condition={app_state.rendered_frames > 0}>
+              {(app_state.raw_commits / app_state.rendered_frames).toFixed(1)}
+            </if>
+            <else>
+              1.0
+            </else>
             x
           </b>
         </div>
