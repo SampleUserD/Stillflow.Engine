@@ -56,7 +56,7 @@ describe('Phase 5: Lowering (Tabular FSM & IR Builder)', () => {
     expect(child_at_ops.length).toBe(2);
     expect((child_at_ops[0] as any).index_path).toEqual([1]);
     expect((child_at_ops[1] as any).src).toBe((child_at_ops[0] as any).dst);
-    expect((child_at_ops[1] as any).index_path).toEqual([1]);
+    expect((child_at_ops[1] as any).index_path).toEqual([0]);
   });
 
   it('2. Склеивает соседние GUARD_DIRTY с одинаковой битовой маской в один блок', () => {

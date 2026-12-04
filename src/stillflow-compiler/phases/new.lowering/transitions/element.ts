@@ -4,6 +4,7 @@ import {
   build_blueprint_html,
   emit_element_dynamics_for_live_dom,
   emit_element_dynamics_for_blueprint,
+  needs_dynamic_text_guards,
 } from "@/stillflow-compiler/phases/new.lowering/helpers/dom-dynamics"
 
 function is_exclusive_holder(node: CollectedNode): boolean {
@@ -17,17 +18,15 @@ function is_exclusive_holder(node: CollectedNode): boolean {
 }
 
 function calculate_dom_index(children: readonly CollectedNode[], to: number): number {
-  const is_dynamic_text_node = (node: CollectedNode) => node.annotated.node.kind === 'DynamicText'
-
   let offset: number = 0
 
   for (let index = 0; index < to; index++) {
-    if (is_dynamic_text_node(children[index])) {
+    if (needs_dynamic_text_guards(children[index], children.length)) {
       offset += 2
     }
   }
 
-  if (is_dynamic_text_node(children[to])) {
+  if (needs_dynamic_text_guards(children[to], children.length)) {
     offset += 1
   }
 

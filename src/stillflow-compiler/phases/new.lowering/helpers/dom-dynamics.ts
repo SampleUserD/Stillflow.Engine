@@ -46,6 +46,10 @@ function emit_element_dynamics(node: CollectedNode, element_register: RegisterId
   }
 }
 
+export function needs_dynamic_text_guards(node: CollectedNode, length: number = 1): boolean {
+  return node.annotated.verdicts.kind === 'DynamicText' && length > 1
+}
+
 export function has_subtree_dynamics(node: CollectedNode): boolean {
   if (node.dirty.mask !== 0 || node.context.expressions_ids.size > 0 || node.verdicts.has_recursive_component) {
     return true
@@ -86,7 +90,7 @@ export function emit_element_dynamics_for_live_dom(node: CollectedNode, element_
   emit_element_dynamics(node, element_register, builder)
 }
 
-export function build_blueprint_html(node: CollectedNode): string {
+export function build_blueprint_html(node: CollectedNode, parent: CollectedNode | null = null): string {
   const kind = node.annotated.node.kind
 
   if (kind === 'StaticText') {
@@ -94,7 +98,11 @@ export function build_blueprint_html(node: CollectedNode): string {
   }
 
   if (kind === 'DynamicText' || kind === 'Expression') {
-    return `<!--<separator:${kind}>--> <!--</separator:${kind}>-->`
+    if (needs_dynamic_text_guards(node, parent?.children.length)) {
+      return `<!--<separator:${kind}>--> <!--</separator:${kind}>-->`
+    }
+
+    return ' '
   }
 
   const ast = node.annotated.node
@@ -106,7 +114,7 @@ export function build_blueprint_html(node: CollectedNode): string {
       .map((attribute: any) => ` ${attribute.name}="${escape_html(attribute.value)}"`)
       .join(String())
     const content = node.children
-      .map(build_blueprint_html)
+      .map(child => build_blueprint_html(child, node))
       .join(String())
 
     return `<${tag}${attributes}>${content}</${tag}>`

@@ -10,13 +10,17 @@ const DIRECT_DOM_PROPS: Readonly<Record<string, string>> = {
 }
 
 function emit_child_path(src_reg: number, index_path: readonly number[]): string {
-  let chain = `__s${src_reg}`;
+  let chain = `__s${src_reg}`
 
   for (const idx of index_path) {
-    chain += idx === 0 ? '.firstChild' : `.childNodes[${idx}]`;
+    chain += '.firstChild'
+
+    if (idx > 0) {
+      chain += '.nextSibling'.repeat(idx)
+    }
   }
 
-  return chain;
+  return chain
 }
 
 // --- Behavior Tree для MountOp ---
