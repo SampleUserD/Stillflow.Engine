@@ -6,7 +6,7 @@ export class Frame {
     public readonly active_for_id: number | null = null) { }
 
   public enter_for(for_id: number): Frame {
-    const frame = new Frame(this.locals, this.ancestors, this.depth_in_control_flow, for_id)
+    const frame = new Frame(new Set([...this.locals, '$it', '$index']), this.ancestors, this.depth_in_control_flow, for_id)
 
     return frame
   }

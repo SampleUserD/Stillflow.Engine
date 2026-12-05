@@ -1,9 +1,10 @@
 import type { Frame } from "@/stillflow-compiler/phases/new.collect/origins/frame"
-import type { CollectSummary, DirtyEntry, ExpressionId, DirtyMask } from "@/stillflow-compiler/phases/new.collect/types"
+import { type CollectSummary, type DirtyEntry, type ExpressionId, type DirtyMask, MaskTrie } from "@/stillflow-compiler/phases/new.collect/types"
 
 const JS_KEYWORDS = new Set([
   'true', 'false', 'null', 'undefined',
   'this', 'typeof', 'instanceof', 'new', 'in',
+  'String', 'Number', 'Boolean', 'Math', 'JSON', 'Object', 'Array', 'Date',
 ])
 
 function is_js_keyword(id: string): boolean {
@@ -17,7 +18,7 @@ export class Collector {
 
   private static FOR_IT_PROPERTIES_RE = /\$it\)*\.([a-zA-Z_$][\w$]*)/g
   private static ARBITRARY_PROPERTY_PATH_RE = /^([a-zA-Z_$][\w$]*)((?:\.[a-zA-Z_$][\w$]*)+)$/
-  private static ABRITRARY_IDENTIFIER = /(?<![.\w$])([a-zA-Z_$][\w$]*)(?![\w$])/g
+  private static ARBITRARY_PATH_CHAIN_RE = /(?<![\"\'.\w$])([a-zA-Z_$][\w$]*(?:\.[a-zA-Z_$][\w$]*)*)(?![\"\'\w$])/g
 
   private readonly _expressions: Array<{ id: ExpressionId, code: string }> = []
   private readonly _expressions_by_code = new Map<string, ExpressionId>()
@@ -26,6 +27,7 @@ export class Collector {
   private readonly _bit_by_ref = new Map<string, DirtyMask>()
 
   private readonly _for_items_masks = new Map<number, Record<string, DirtyMask>>()
+  private readonly _trie = new MaskTrie()
 
   private _next_bit: number = 0
 
@@ -49,7 +51,26 @@ export class Collector {
     if (property_match) {
       const root_ref = property_match[1]
       const field_path = property_match[2].slice(1).split('.')
-      const mask = this.allocate_bit(`${root_ref}.${field_path.join('.')}`)
+      const segments = [root_ref, ...field_path]
+
+      if (scope.locals.has(root_ref)) {
+        const mask = this.allocate_bit(`${root_ref}.${field_path.join('.')}`)
+
+        this._dirty_checks.push({
+          type: 'property',
+          kind: 'property_path',
+          expression_id,
+          field_path,
+          root_ref,
+          code,
+          bit: mask,
+          mask: mask
+        })
+
+        return mask
+      }
+
+      const { leaf_bit, combined_mask } = this._trie.resolve_path_mask(segments, key => this.allocate_bit(key))
 
       this._dirty_checks.push({
         type: 'property',
@@ -58,34 +79,35 @@ export class Collector {
         field_path,
         root_ref,
         code,
-        bit: mask,
-        mask,
+        bit: leaf_bit,
+        mask: combined_mask
       })
 
-      return mask
+      return combined_mask
     }
 
     let combined_mask = Collector.STATIC_MASK
-
-    const refs = code.matchAll(Collector.ABRITRARY_IDENTIFIER)
+    const refs = code.matchAll(Collector.ARBITRARY_PATH_CHAIN_RE)
     const seen = new Set<string>()
 
     for (const ref of refs) {
-      const name = ref[1]
+      const full_path = ref[1]
+      const segments = full_path.split('.')
+      const root_name = segments[0]
 
-      if (seen.has(name) || is_js_keyword(name) || scope.locals.has(name)) {
+      if (seen.has(full_path) || is_js_keyword(root_name)) {
         continue
       }
 
-      seen.add(name)
+      if (scope.locals.has(root_name)) {
+        combined_mask |= this.allocate_bit(full_path)
 
-      combined_mask |= this.allocate_bit(name)
-    }
+        continue
+      }
 
-    const is_expression_empty = code.length === 0
+      seen.add(full_path)
 
-    if (combined_mask === Collector.STATIC_MASK && is_expression_empty) {
-      combined_mask = Collector.EMPTY_EXPRESSION_MASK
+      combined_mask |= this._trie.resolve_path_mask(segments, key => this.allocate_bit(key)).combined_mask
     }
 
     this._dirty_checks.push({

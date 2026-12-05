@@ -13,7 +13,8 @@ function sync_for<T>(
   before: Node | null,
   exclusive: boolean,
   source: FlushableCollection<T>,
-  factory: ItemFactory<T>
+  factory: ItemFactory<T>,
+  dirty: number = 0x7fffffff
 ): void {
   let adapter = list_adapters.get(state_key) as ListStorageAdapter<T> | undefined;
 
@@ -79,12 +80,14 @@ function sync_for<T>(
       parent.insertBefore(target, before);
     }
   }
+
+  adapter.patch_all?.(dirty)
 }
 
-export const __mount_for_exclusive = <T>(el: Element, src: FlushableCollection<T>, fn: ItemFactory<T>) =>
-  sync_for(el, el, null, true, src, fn);
+export const __mount_for_exclusive = <T>(el: Element, src: FlushableCollection<T>, fn: ItemFactory<T>, dirty: number = 0x7fffffff) =>
+  sync_for(el, el, null, true, src, fn, dirty);
 export const __patch_for_exclusive = __mount_for_exclusive;
 
-export const __mount_for = <T>(anchor: Node, src: FlushableCollection<T>, fn: ItemFactory<T>) =>
-  sync_for(anchor, anchor.parentNode as Element, anchor, false, src, fn);
+export const __mount_for = <T>(anchor: Node, src: FlushableCollection<T>, fn: ItemFactory<T>, dirty: number = 0x7fffffff) =>
+  sync_for(anchor, anchor.parentNode as Element, anchor, false, src, fn, dirty);
 export const __patch_for = __mount_for;

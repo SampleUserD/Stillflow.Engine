@@ -29,6 +29,7 @@ export interface ListStorageAdapter<T> {
   swap_items(parent: Node, i: number, j: number): void;
   remove_indices(parent: Node, removes: ReadonlySet<number>): void;
   clear_all(parent: Element, exclusive: boolean): void;
+  patch_all?(dirty: number): void
 }
 
 /** Адаптер для SoA-драйвера (0 объектов и 0 замыканий на строку) */
@@ -150,6 +151,12 @@ class AosListAdapter<T> implements ListStorageAdapter<T> {
       }
     }
     this.insts.length = 0;
+  }
+
+  patch_all(dirty: number): void {
+    for (let i = 0; i < this.insts.length; i++) {
+      this.insts[i]?.patch(dirty);
+    }
   }
 }
 

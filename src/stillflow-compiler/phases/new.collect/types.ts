@@ -97,3 +97,44 @@ export interface CollectContext {
     readonly components: ReadonlyMap<string, Component>
   }
 }
+
+export interface MaskTrieNode {
+  bit: DirtyMask
+  children: Map<string, MaskTrieNode>
+}
+
+export class MaskTrie {
+  private readonly _root: MaskTrieNode = { bit: 0, children: new Map() }
+
+  public resolve_path_mask(segments: readonly string[], allocate: (ref: string) => DirtyMask): { leaf_bit: DirtyMask, combined_mask: DirtyMask } {
+    let node = this._root
+    let combined_mask = 0
+    let current_key = String()
+
+    for (let index = 0; index < segments.length; index++) {
+      const segment = segments[index]
+
+      current_key = index === 0 ? segment : `${current_key}.${segment}`
+
+      let child = node.children.get(segment)
+
+      if (child === undefined) {
+        child = {
+          bit: allocate(current_key),
+          children: new Map()
+        }
+
+        node.children.set(segment, child)
+      }
+
+      combined_mask |= child.bit
+
+      node = child
+    }
+
+    return {
+      leaf_bit: node.bit,
+      combined_mask
+    }
+  }
+}

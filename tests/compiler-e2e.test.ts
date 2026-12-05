@@ -7,9 +7,7 @@ import {
   __mount_if,
   __patch_for,
   __patch_if,
-  __mount_for,
-  __mount_component,
-  __patch_component
+  __mount_for
 } from '@/index';
 import { __delegate, __delegate_list } from '@/index';
 import { collections } from '@/index';
@@ -79,8 +77,6 @@ function mount_compiled<TScope extends Record<string, unknown>>(
     __patch_if,
     __delegate,
     __delegate_list,
-    __mount_component,
-    __patch_component,
     ...scope,
   };
 
@@ -351,6 +347,88 @@ describe('Stillflow Compiler E2E (JSDOM + Runtime)', () => {
     try {
       const texts = Array.from(app.container.querySelectorAll('span')).map((el) => el.textContent);
       expect(texts).toEqual(['Root', 'Branch 1', 'Leaf 1.1']);
+
+      children_l2.mutate_field(0, 'title', value => `${value} Update`)
+
+      app.patch()
+
+      const texts_updated = Array.from(app.container.querySelectorAll('span')).map((el) => el.textContent);
+      expect(texts_updated).toEqual(['Root', 'Branch 1', 'Leaf 1.1 Update']);
+    } finally {
+      app.cleanup();
+    }
+  });
+
+  it('6. Обновляет узлы и вложенные списки рекурсивного компонента <TreeNode /> на 3+ уровнях глубины', () => {
+    interface NodeData {
+      title: string;
+      children: ReturnType<typeof collections.Flushable.fenwick<NodeData>>;
+    }
+
+    const grandChild: NodeData = {
+      title: 'Level 3 (initial)',
+      children: collections.Flushable.fenwick<NodeData>(),
+    };
+    const child: NodeData = {
+      title: 'Level 2',
+      children: collections.Flushable.fenwick<NodeData>(),
+    };
+    const state = {
+      tree: {
+        title: 'Level 1 (Root)',
+        children: collections.Flushable.fenwick<NodeData>(),
+      } as NodeData,
+    };
+
+    state.tree.children.add(child)
+    child.children.add(grandChild)
+
+    const src = `
+    function TreeNode(node) {
+      return (
+        <li class="tree-node">
+          <span>{node.title}</span>
+          <if condition={node.children && node.children.size > 0}>
+            <ul>
+              <for select={node.children}>
+                <TreeNode node={$it} />
+              </for>
+            </ul>
+          </if>
+        </li>
+      );
+    }
+
+    function App() {
+      return $(
+        <ul class="root-tree">
+          <TreeNode node={state.tree} />
+        </ul>
+      );
+    }
+  `;
+
+    const app = mount_compiled(src, 'App', { state });
+
+    try {
+      expect(app.container.textContent).toContain('Level 3 (initial)');
+
+      // 1. Точечно обновляем заголовок на 3-м уровне рекурсии
+      grandChild.title = 'Level 3 (UPDATED)';
+      child.children.touch_field(0, 'title');
+      app.patch();
+
+      expect(app.container.textContent).toContain('Level 3 (UPDATED)');
+
+      // 2. Добавляем 4-й уровень вложенности динамически в узел 3-го уровня
+      const greatGrandChild: NodeData = {
+        title: 'Level 4 (NEW)',
+        children: collections.Flushable.fenwick<NodeData>(),
+      };
+      grandChild.children.add(greatGrandChild);
+      app.patch();
+
+      expect(app.container.textContent).toContain('Level 4 (NEW)');
     } finally {
       app.cleanup();
     }
