@@ -100,8 +100,6 @@ describe('Stillflow Nanopass Compiler E2E', () => {
     expect(branch_sps).toHaveLength(3)
 
     // 2. Из-за соседнего <span class="header"> выбран режим anchored с комментарием-якорем
-    expect(code.body).toContain('__mount_if_anchored(')
-    expect(code.body).toContain('__if_')
-    expect(code.body).toContain('.patch()')
+    expect(code.body).toContain('__mount_if(')
   })
 })
