@@ -1,4 +1,16 @@
-import { first_node, insert_roots, remove_roots, swap_dom_nodes } from './dom.ops';
+import { swap_dom_nodes } from './dom.ops';
+
+export type ItemPatchFn<T> = (dirty: number, next_item?: T, next_index?: number) => void;
+
+export type ItemFactory<T> = ((
+  parent: Node,
+  before: Node | null,
+  item: T,
+  index: number
+) => ItemPatchFn<T>) & {
+  readonly __soa?: true;
+  readonly __masks?: Record<string, number>;
+};
 
 export interface SoaListDriver<T> {
   readonly __soa: true;
@@ -11,16 +23,6 @@ export interface SoaListDriver<T> {
   clear(): void;
 }
 
-export interface CompiledInstance {
-  readonly root: Node | Node[];
-  readonly patch: (dirty: number, next_item?: unknown) => void;
-}
-
-export type ItemFactory<T> = ((item: T, index: number) => CompiledInstance) & {
-  readonly __soa?: true;
-  readonly __masks?: Record<string, number>;
-};
-
 export interface ListStorageAdapter<T> {
   readonly size: number;
   mount_item(target: Node, before: Node | null, item: T, index: number): void;
@@ -29,10 +31,10 @@ export interface ListStorageAdapter<T> {
   swap_items(parent: Node, i: number, j: number): void;
   remove_indices(parent: Node, removes: ReadonlySet<number>): void;
   clear_all(parent: Element, exclusive: boolean): void;
-  patch_all?(dirty: number): void
+  patch_all?(dirty: number): void;
 }
 
-/** Адаптер для SoA-драйвера (0 объектов и 0 замыканий на строку) */
+/** 1. Адаптер для SoA-драйвера (без изменений по скорости, 0 аллокаций на строку) */
 class SoaListAdapter<T> implements ListStorageAdapter<T> {
   constructor(private readonly driver: SoaListDriver<T>) { }
 
@@ -84,9 +86,10 @@ class SoaListAdapter<T> implements ListStorageAdapter<T> {
   }
 }
 
-/** Адаптер для AoS-инстансов (для вложенных <if>/<for>, <let> и фрагментов) */
+/** 2. Адаптер для AoS-инстансов под протокол ($parent, $before, $it, $index) => patchFn */
 class AosListAdapter<T> implements ListStorageAdapter<T> {
-  private readonly insts: CompiledInstance[] = [];
+  private readonly patches: ItemPatchFn<T>[] = [];
+  private readonly first_nodes: Node[] = [];
   private readonly masks: Record<string, number>;
 
   constructor(private readonly factory: ItemFactory<T>) {
@@ -94,68 +97,104 @@ class AosListAdapter<T> implements ListStorageAdapter<T> {
   }
 
   get size(): number {
-    return this.insts.length;
+    return this.patches.length;
+  }
+
+  private spawn(target: Node, before: Node | null, item: T, index: number): { first: Node; patch: ItemPatchFn<T> } {
+    const prev = before ? before.previousSibling : target.lastChild;
+    const patch = this.factory(target, before, item, index);
+    const first = (prev ? prev.nextSibling : target.firstChild)!;
+    return { first, patch };
   }
 
   mount_item(target: Node, before: Node | null, item: T, index: number): void {
-    const inst = this.factory(item, index);
-    this.insts[index] = inst;
-    insert_roots(target, inst.root, before);
+    const { first, patch } = this.spawn(target, before, item, index);
+    this.first_nodes[index] = first;
+    this.patches[index] = patch;
   }
 
   append_item(target: Node, before: Node | null, item: T, index: number): void {
-    const inst = this.factory(item, index);
-    this.insts.push(inst);
-    insert_roots(target, inst.root, before);
+    const { first, patch } = this.spawn(target, before, item, index);
+    this.first_nodes.push(first);
+    this.patches.push(patch);
   }
 
   patch_at(index: number, key: string, item: T): void {
     const mask = key ? (this.masks[key] ?? 0x7fffffff) : 0x7fffffff;
-    this.insts[index]?.patch(mask, item);
+    this.patches[index]?.(mask, item, index);
   }
 
   swap_items(parent: Node, i: number, j: number): void {
     if (i === j) return;
-    const a = this.insts[i];
-    const b = this.insts[j];
-    if (!a || !b) return;
-    swap_dom_nodes(parent, first_node(a.root), first_node(b.root));
-    this.insts[i] = b;
-    this.insts[j] = a;
+    const node_a = this.first_nodes[i];
+    const node_b = this.first_nodes[j];
+    if (!node_a || !node_b) return;
+
+    swap_dom_nodes(parent, node_a, node_b);
+    this.first_nodes[i] = node_b;
+    this.first_nodes[j] = node_a;
+
+    const patch_a = this.patches[i];
+    this.patches[i] = this.patches[j];
+    this.patches[j] = patch_a;
   }
 
   remove_indices(parent: Node, removes: ReadonlySet<number>): void {
     for (const idx of removes) {
-      const inst = this.insts[idx];
-      if (inst) {
-        remove_roots(parent, inst.root);
-        (this.insts as unknown[])[idx] = null;
+      const start = this.first_nodes[idx];
+      if (!start) continue;
+      // Граница следующего элемента (или null, если элемент последний)
+      const end = idx + 1 < this.first_nodes.length ? this.first_nodes[idx + 1] : null;
+      let cursor: Node | null = start;
+      while (cursor !== null && cursor !== end) {
+        const next = cursor.nextSibling;
+        parent.removeChild(cursor);
+        cursor = next;
       }
+      (this.first_nodes as unknown[])[idx] = null;
+      (this.patches as unknown[])[idx] = null;
     }
+
     let write = 0;
-    for (let read = 0; read < this.insts.length; read++) {
-      if (this.insts[read] !== null) {
-        this.insts[write++] = this.insts[read];
+    for (let read = 0; read < this.patches.length; read++) {
+      if (this.patches[read] !== null) {
+        this.first_nodes[write] = this.first_nodes[read];
+        this.patches[write] = this.patches[read];
+        write++;
       }
     }
-    this.insts.length = write;
+    this.first_nodes.length = write;
+    this.patches.length = write;
   }
 
   clear_all(parent: Element, exclusive: boolean): void {
-    if (this.insts.length === 0) return;
+    const len = this.first_nodes.length;
+    if (len === 0) return;
+
     if (exclusive) {
       parent.textContent = '';
     } else {
-      for (let i = 0; i < this.insts.length; i++) {
-        remove_roots(parent, this.insts[i].root);
+      // Удаляем весь непрерывный диапазон узлов от первого элемента до конца списка
+      const last = this.first_nodes[len - 1];
+      let end: Node | null = last.nextSibling;
+      // Если последний элемент многоузловой, доходим до якоря или конца контейнера
+      let cursor: Node | null = this.first_nodes[0];
+
+      while (cursor !== null) {
+        const next = cursor.nextSibling;
+        parent.removeChild(cursor);
+        if (cursor === last && (next === null || next.nodeType === 8)) break;
+        cursor = next;
       }
     }
-    this.insts.length = 0;
+
+    this.first_nodes.length = 0;
+    this.patches.length = 0;
   }
 
   patch_all(dirty: number): void {
-    for (let i = 0; i < this.insts.length; i++) {
-      this.insts[i]?.patch(dirty);
+    for (let i = 0; i < this.patches.length; i++) {
+      this.patches[i]?.(dirty);
     }
   }
 }
@@ -164,5 +203,6 @@ export function create_list_adapter<T>(factory: ItemFactory<T>): ListStorageAdap
   if (factory.__soa) {
     return new SoaListAdapter<T>(factory as unknown as SoaListDriver<T>);
   }
+
   return new AosListAdapter<T>(factory);
 }

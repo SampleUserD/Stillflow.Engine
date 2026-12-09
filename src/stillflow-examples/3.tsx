@@ -39,4 +39,8 @@ function App() {
   );
 }
 
-App()(document.body)
+const Fabric = App()(document.body)
+
+state.tree.children.at(0).children.mutate_field(0, 'title', () => 'Leaf 1.1 Updated!')
+
+Fabric()

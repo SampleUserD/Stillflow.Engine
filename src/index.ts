@@ -11,6 +11,8 @@ export {
   __mount_for,
   __mount_for_exclusive,
   __mount_if,
+  __mount_if_exclusive,
+  __patch_if_exclusive,
   __patch_for,
   __patch_for_exclusive,
   __patch_if

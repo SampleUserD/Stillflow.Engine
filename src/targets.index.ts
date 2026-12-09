@@ -1,1 +1,1 @@
-export { target_dom as dom } from "@/stillflow-compiler/targets/dom.target"
+export { new_target_dom as dom } from "@/stillflow-new-compiler/vm-targets/dom.target"

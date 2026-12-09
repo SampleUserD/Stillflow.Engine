@@ -217,12 +217,12 @@ function BenchmarkApplicationView() {
           <BenchmarkApplicationHeader />
           <div class="row">
             <div class="col-md-6">
-              <BenchmarkApplicationButton text={"Create 1,000 rows"} id={"run"} handle={() => controller.run()} />
-              <BenchmarkApplicationButton text={"Create 10,000 rows"} id={"runlots"} handle={() => controller.run_lots()} />
-              <BenchmarkApplicationButton text={"Append 1,000 rows"} id={"add"} handle={() => controller.add()} />
-              <BenchmarkApplicationButton text={"Update every 10th row"} id={"update"} handle={() => controller.update()} />
-              <BenchmarkApplicationButton text={"Clear"} id={"clear"} handle={() => controller.clear()} />
-              <BenchmarkApplicationButton text={"Swap rows"} id={"swaprows"} handle={() => controller.swap()} />
+              <BenchmarkApplicationButton text="Create 1,000 rows" id="run" handle={() => controller.run()} />
+              <BenchmarkApplicationButton text="Create 10,000 rows" id="runlots" handle={() => controller.run_lots()} />
+              <BenchmarkApplicationButton text="Append 1,000 rows" id="add" handle={() => controller.add()} />
+              <BenchmarkApplicationButton text="Update every 10th row" id="update" handle={() => controller.update()} />
+              <BenchmarkApplicationButton text="Clear" id="clear" handle={() => controller.clear()} />
+              <BenchmarkApplicationButton text="Swap rows" id="swaprows" handle={() => controller.swap()} />
             </div>
           </div>
         </div>

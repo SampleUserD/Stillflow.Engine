@@ -1,0 +1,18 @@
+import { types } from '@babel/core'
+import { HIRNode, Phase01Context, Step, guard, pipe } from "@/stillflow-new-compiler/00-00-shared"
+import { unwrap } from '@/stillflow-new-compiler/01-00-conversion/unwrap'
+
+export const convert_expression: Step<types.Node, HIRNode | HIRNode[], Phase01Context> = pipe(
+  guard(types.isJSXExpressionContainer),
+  (node, context) => {
+    if (types.isJSXEmptyExpression(node.expression)) {
+      return null
+    }
+
+    return {
+      id: context.ids.next(),
+      kind: 'expression',
+      expression: unwrap(node.expression)
+    }
+  }
+)
