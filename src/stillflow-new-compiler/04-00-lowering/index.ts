@@ -24,6 +24,7 @@ import {
 } from '@/stillflow-new-compiler/00-00-shared'
 import { ProgramModule } from '@/stillflow-new-compiler/00-00-shared/types'
 import { substitute_babel_expression } from '@/stillflow-new-compiler/03-01-inlining'
+import { extract_references_from_expression } from '@/stillflow-new-compiler/02-01-analysis/extract-refs'
 
 const DELEGATABLE_EVENTS = new Set([
   'click', 'dblclick', 'input', 'change', 'keydown', 'keyup',
@@ -43,6 +44,10 @@ export interface SoAListEventMeta {
   readonly prop_name: string
   readonly handler_expr_id: number
   readonly target_reg: RegId
+  readonly reindex_i_expr_id: number | null
+  readonly reindex_j_expr_id: number | null
+  readonly reindex_k_expr_id: number | null
+  readonly patch_arg_expr_id: number | null
 }
 
 // 1. Предикаты для комбинаторов
@@ -173,6 +178,14 @@ function rebind_index_expression(expr_node: ExpressionNode, ctx: Phase04Context)
   const rewritten = substitute_babel_expression(expr_node.expression, subs)
 
   return ctx.program.register_raw_babel_expression(rewritten)
+}
+
+function rebind_index_variable(expr: types.Expression, from_var: string, to_var: string, ctx: Phase04Context): number {
+  const subs = new Map<string, HIRNode>([
+    [from_var, { id: ctx.ids.next(), kind: 'expression', expression: types.identifier(to_var) }],
+  ])
+
+  return ctx.program.register_raw_babel_expression(substitute_babel_expression(expr, subs))
 }
 
 // 4. Клонируемое поддерево: CLONE_TEMPLATE + CHILD_AT + привязка динамики
@@ -463,10 +476,12 @@ const lower_soa_loop: Step<DesugaringNode, RegId | null, Phase04Context> = pipe(
     // Если тело SoA-цикла не одиночный клонируемый корень — откатываемся на AoS-подпрограмму
     if (node.body.length !== 1 || !can_clone_desugared(node.body[0])) {
       const item_program_id = compile_child_subprogram('for_item', node.body, ctx)
+
       ctx.subprogram.emit_mount({ op: 'MOUNT_FOR', mode, anchor, collection_expr_id, item_program_id })
       ctx.subprogram.emit_guarded_patch(node.dirty_mask, [
         { op: 'PATCH_FOR', mode, anchor, collection_expr_id, item_program_id },
       ])
+
       return anchor
     }
 
@@ -480,6 +495,7 @@ const lower_soa_loop: Step<DesugaringNode, RegId | null, Phase04Context> = pipe(
     const columns: SoAColumnMeta[] = []
     const list_events: SoAListEventMeta[] = []
     const col_regs: RegId[] = []
+
     let event_slot = 0
 
     for (const binding of bindings) {
@@ -492,34 +508,65 @@ const lower_soa_loop: Step<DesugaringNode, RegId | null, Phase04Context> = pipe(
       }
 
       if (binding.node.kind === 'dynamic-text') {
-        const expr_id = rebind_index_expression(binding.node.value, ctx)
+        const mount_expr_id = ctx.program.register_expression(binding.node.value)
+        const patch_expr_id = rebind_index_expression(binding.node.value, ctx)
 
-        driver_sp.emit_mount({ op: 'SET_TEXT', target: target_reg, expr_id })
+        driver_sp.emit_mount({ op: 'SET_TEXT', target: target_reg, expr_id: mount_expr_id })
 
         col_regs.push(target_reg)
 
-        columns.push({ kind: 'text', expr_id, dirty_mask: binding.node.dirty_mask, is_root: target_reg === root_reg })
+        columns.push({ kind: 'text', expr_id: patch_expr_id, dirty_mask: binding.node.dirty_mask, is_root: target_reg === root_reg })
       } else {
         const mask = ctx.program.tables.verdicts.get(binding.node.id)?.dirty_mask ?? 0
 
         for (const [name, expr_node] of Object.entries(binding.node.dynamic_attributes)) {
-          const expr_id = rebind_index_expression(expr_node, ctx)
+          const mount_expr_id = ctx.program.register_expression(expr_node)
+          const patch_expr_id = rebind_index_expression(expr_node, ctx)
 
-          driver_sp.emit_mount({ op: 'SET_DYN_ATTR', target: target_reg, name, expr_id })
+          driver_sp.emit_mount({ op: 'SET_DYN_ATTR', target: target_reg, name, expr_id: mount_expr_id })
 
           col_regs.push(target_reg)
 
-          columns.push({ kind: 'attr', attr_name: name, expr_id, dirty_mask: mask, is_root: target_reg === root_reg })
+          columns.push({ kind: 'attr', attr_name: name, expr_id: patch_expr_id, dirty_mask: mask, is_root: target_reg === root_reg })
         }
 
         for (const [raw_name, handler_node] of Object.entries(binding.node.events)) {
           const event_name = raw_name.toLowerCase()
 
-          const handler_expr_id = rebind_index_expression(handler_node, ctx)
-
+          const handler_expr_id = ctx.program.register_expression(handler_node)
           const prop_name = `__sf_${event_name}_${event_slot++}`
 
-          list_events.push({ event_name, prop_name, handler_expr_id, target_reg })
+          let reindex_i_expr_id: number | null = null
+          let reindex_j_expr_id: number | null = null
+          let reindex_k_expr_id: number | null = null
+          let patch_arg_expr_id: number | null = null
+
+          if (types.isArrayExpression(handler_node.expression) && handler_node.expression.elements.length >= 2) {
+            const arg = handler_node.expression.elements[1]
+
+            if (arg && types.isExpression(arg)) {
+              const refs = extract_references_from_expression(arg)
+
+              if (refs.includes('$index')) {
+                reindex_i_expr_id = rebind_index_variable(arg, '$index', 'i', ctx)
+                reindex_j_expr_id = rebind_index_variable(arg, '$index', 'j', ctx)
+                reindex_k_expr_id = rebind_index_variable(arg, '$index', 'k', ctx)
+              } else if (refs.some((r) => r === '$it' || r.startsWith('$it.'))) {
+                patch_arg_expr_id = ctx.program.register_raw_babel_expression(arg)
+              }
+            }
+          }
+
+          list_events.push({
+            event_name,
+            prop_name,
+            handler_expr_id,
+            target_reg,
+            reindex_i_expr_id,
+            reindex_j_expr_id,
+            reindex_k_expr_id,
+            patch_arg_expr_id,
+          })
         }
       }
     }

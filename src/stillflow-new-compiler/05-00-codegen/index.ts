@@ -257,13 +257,9 @@ function emit_soa_driver_fn(sp: SubProgram, ctx: Omit<CodegenStepCtx, 'sp'>): st
     `${ctx.indent}    __soa: true,`,
     `${ctx.indent}    __roots,`,
     `${ctx.indent}    __masks: {},`,
-    `${ctx.indent}    create($it, $i) {`,
+    `${ctx.indent}    create($it, $index) {`,
     ...(emit_mount_list(sp.mount, step_ctx) ?? []),
   ]
-
-  for (const ev of list_events) {
-    lines.push(`${step_ctx.indent}${reg(ev.target_reg)}.${ev.prop_name} = ${ctx.expr(ev.handler_expr_id)};`)
-  }
 
   list_events.forEach((ev, idx) => {
     lines.push(`${step_ctx.indent}const __ev${idx} = ${ctx.expr(ev.handler_expr_id)};`)
@@ -292,10 +288,15 @@ function emit_soa_driver_fn(sp: SubProgram, ctx: Omit<CodegenStepCtx, 'sp'>): st
     lines.push(`${ctx.indent}      if (_dirty & ${col.dirty_mask || -1}) ${stmt}`)
   })
 
+  list_events.forEach((ev, idx) => {
+    if (ev.patch_arg_expr_id !== null) {
+      lines.push(`${ctx.indent}      _e${idx}[$i][1] = ${ctx.expr(ev.patch_arg_expr_id)};`)
+    }
+  })
+
   lines.push(`${ctx.indent}    },`)
 
   // swap(i, j), remove(i), clear()
-  const arrays = ['__roots', ...non_root_cols.map(({ i }) => `_c${i}`)]
   lines.push(`${ctx.indent}    swap(i, j) {`)
   lines.push(`${ctx.indent}      let t;`)
 
@@ -305,10 +306,12 @@ function emit_soa_driver_fn(sp: SubProgram, ctx: Omit<CodegenStepCtx, 'sp'>): st
     lines.push(`${ctx.indent}      t = ${arr}[i]; ${arr}[i] = ${arr}[j]; ${arr}[j] = t;`)
   }
 
-  for (const ev_arr of event_cols) {
-    lines.push(`${ctx.indent}      if (Array.isArray(${ev_arr}[i])) ${ev_arr}[i][1] = i;`)
-    lines.push(`${ctx.indent}      if (Array.isArray(${ev_arr}[j])) ${ev_arr}[j][1] = j;`)
-  }
+  list_events.forEach((ev, idx) => {
+    if (ev.reindex_i_expr_id !== null && ev.reindex_j_expr_id !== null) {
+      lines.push(`${ctx.indent}      _e${idx}[i][1] = ${ctx.expr(ev.reindex_i_expr_id)};`)
+      lines.push(`${ctx.indent}      _e${idx}[j][1] = ${ctx.expr(ev.reindex_j_expr_id)};`)
+    }
+  })
 
   lines.push(`${ctx.indent}    },`)
   lines.push(`${ctx.indent}    remove(i) {`)
@@ -318,13 +321,19 @@ function emit_soa_driver_fn(sp: SubProgram, ctx: Omit<CodegenStepCtx, 'sp'>): st
   }
 
   if (event_cols.length > 0) {
-    lines.push(`${ctx.indent}      for (let k = i; k < __roots.length; k++) {`)
+    const reindexable = list_events
+      .map((ev, idx) => ({ ev, idx }))
+      .filter(({ ev }) => ev.reindex_k_expr_id !== null)
 
-    for (const ev_arr of event_cols) {
-      lines.push(`${ctx.indent}        if (Array.isArray(${ev_arr}[k])) ${ev_arr}[k][1] = k;`)
+    if (reindexable.length > 0) {
+      lines.push(`${ctx.indent}      for (let k = i; k < __roots.length; k++) {`)
+
+      for (const { ev, idx } of reindexable) {
+        lines.push(`${ctx.indent}        _e${idx}[k][1] = ${ctx.expr(ev.reindex_k_expr_id!)};`)
+      }
+
+      lines.push(`${ctx.indent}      }`)
     }
-
-    lines.push(`${ctx.indent}      }`)
   }
 
   lines.push(`${ctx.indent}    },`)
