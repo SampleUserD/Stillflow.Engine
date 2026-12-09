@@ -494,6 +494,7 @@ const lower_soa_loop: Step<DesugaringNode, RegId | null, Phase04Context> = pipe(
 
     const columns: SoAColumnMeta[] = []
     const list_events: SoAListEventMeta[] = []
+    const masks: Record<string, number> = {}
     const col_regs: RegId[] = []
 
     let event_slot = 0
@@ -513,6 +514,12 @@ const lower_soa_loop: Step<DesugaringNode, RegId | null, Phase04Context> = pipe(
 
         driver_sp.emit_mount({ op: 'SET_TEXT', target: target_reg, expr_id: mount_expr_id })
 
+        for (const ref of extract_references_from_expression(binding.node.value.expression)) {
+          if (ref.startsWith('$it.')) {
+            masks[ref.slice(4)] = binding.node.dirty_mask
+          }
+        }
+
         col_regs.push(target_reg)
 
         columns.push({ kind: 'text', expr_id: patch_expr_id, dirty_mask: binding.node.dirty_mask, is_root: target_reg === root_reg })
@@ -525,9 +532,24 @@ const lower_soa_loop: Step<DesugaringNode, RegId | null, Phase04Context> = pipe(
 
           driver_sp.emit_mount({ op: 'SET_DYN_ATTR', target: target_reg, name, expr_id: mount_expr_id })
 
+          let attr_mask = 0
+
+          for (const ref of extract_references_from_expression(expr_node.expression)) {
+            const path = ref.startsWith('$it.') ? ref.slice(4) : ref
+            const bit = ctx.bitmask_trie.get_invalidation_mask(path.split('.'))
+
+            if (bit > 0) {
+              attr_mask |= bit
+            }
+
+            if (ref.startsWith('$it.')) {
+              masks[ref.slice(4)] = attr_mask
+            }
+          }
+
           col_regs.push(target_reg)
 
-          columns.push({ kind: 'attr', attr_name: name, expr_id: patch_expr_id, dirty_mask: mask, is_root: target_reg === root_reg })
+          columns.push({ kind: 'attr', attr_name: name, expr_id: patch_expr_id, dirty_mask: attr_mask, is_root: target_reg === root_reg })
         }
 
         for (const [raw_name, handler_node] of Object.entries(binding.node.events)) {
@@ -572,7 +594,7 @@ const lower_soa_loop: Step<DesugaringNode, RegId | null, Phase04Context> = pipe(
     }
 
     // Сохраняем SoA-метаданные прямо на объекте подпрограммы для 05-00-codegen
-    driver_sp.set_soa_meta({ root_reg, col_regs, columns, list_events })
+    driver_sp.set_soa_meta({ root_reg, col_regs, columns, list_events, masks })
 
     ctx.subprogram.emit_mount({ op: 'MOUNT_FOR', mode, anchor, collection_expr_id, item_program_id: driver_sp.id })
     // Регистрируем __delegate_list один раз на контейнере списка

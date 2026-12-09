@@ -108,6 +108,7 @@ export function analyze_dependencies(roots: readonly HIRNode[], context: Phase02
 
   return {
     ...context,
+    bitmask_trie: trie,
     dependency_graph: {
       trie,
       expression_masks

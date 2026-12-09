@@ -295,6 +295,7 @@ export interface CompilationTables {
   readonly components: Map<string, HIRNode>
   readonly semantics: Map<NodeId, Semantics>
   readonly verdicts: Map<NodeId, NodeVerdict>
+  readonly bitmask_trie: BitmaskTrie
 }
 
 export interface Phase01Context extends Pick<CompilationTables, 'ids' | 'components'> {
@@ -309,18 +310,18 @@ export interface Phase0200Context extends Pick<CompilationTables, 'ids' | 'compo
   visit_many(node: readonly HIRNode[], context: Phase0200Context): HIRNode[]
 }
 
-export interface Phase0201Context extends Pick<CompilationTables, 'ids' | 'components' | 'semantics' | 'verdicts'> {
+export interface Phase0201Context extends Pick<CompilationTables, 'ids' | 'bitmask_trie' | 'components' | 'semantics' | 'verdicts'> {
   readonly call_graph: CallGraphAnalysis
   readonly dependency_graph: DependencyAnalysis
   readonly blueprints: ReadonlyMap<string, ComponentBlueprint>
 }
 
-export interface Phase03Context extends Pick<CompilationTables, 'ids' | 'components' | 'semantics' | 'verdicts'> {
+export interface Phase03Context extends Pick<CompilationTables, 'ids' | 'bitmask_trie' | 'components' | 'semantics' | 'verdicts'> {
   visit_single(node: HIRNode, context: Phase03Context): DesugaringNode
   visit_many(node: readonly HIRNode[], context: Phase03Context): DesugaringNode[]
 }
 
-export interface Phase0301Context extends Pick<CompilationTables, 'ids' | 'components' | 'semantics' | 'verdicts'> {
+export interface Phase0301Context extends Pick<CompilationTables, 'ids' | 'bitmask_trie' | 'components' | 'semantics' | 'verdicts'> {
   readonly substitutions: Map<string, HIRNode>
 
   desugar_single(node: HIRNode): DesugaringNode

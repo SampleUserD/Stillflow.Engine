@@ -256,7 +256,7 @@ function emit_soa_driver_fn(sp: SubProgram, ctx: Omit<CodegenStepCtx, 'sp'>): st
     `${ctx.indent}  return {`,
     `${ctx.indent}    __soa: true,`,
     `${ctx.indent}    __roots,`,
-    `${ctx.indent}    __masks: {},`,
+    `${ctx.indent}    __masks: ${JSON.stringify(sp.soa_meta.masks)},`,
     `${ctx.indent}    create($it, $index) {`,
     ...(emit_mount_list(sp.mount, step_ctx) ?? []),
   ]
