@@ -97,7 +97,7 @@ class BenchmarkApplicationController {
       this._view.selection.current_id = undefined
     }
 
-    this._view.items.remove(id)
+    this._view.items.drop(id)
     this._stillflow.commit()
   }
 

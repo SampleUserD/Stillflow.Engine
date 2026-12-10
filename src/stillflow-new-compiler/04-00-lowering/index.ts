@@ -44,10 +44,6 @@ export interface SoAListEventMeta {
   readonly prop_name: string
   readonly handler_expr_id: number
   readonly target_reg: RegId
-  readonly reindex_i_expr_id: number | null
-  readonly reindex_j_expr_id: number | null
-  readonly reindex_k_expr_id: number | null
-  readonly patch_arg_expr_id: number | null
 }
 
 // 1. Предикаты для комбинаторов
@@ -558,36 +554,11 @@ const lower_soa_loop: Step<DesugaringNode, RegId | null, Phase04Context> = pipe(
           const handler_expr_id = ctx.program.register_expression(handler_node)
           const prop_name = `__sf_${event_name}_${event_slot++}`
 
-          let reindex_i_expr_id: number | null = null
-          let reindex_j_expr_id: number | null = null
-          let reindex_k_expr_id: number | null = null
-          let patch_arg_expr_id: number | null = null
-
-          if (types.isArrayExpression(handler_node.expression) && handler_node.expression.elements.length >= 2) {
-            const arg = handler_node.expression.elements[1]
-
-            if (arg && types.isExpression(arg)) {
-              const refs = extract_references_from_expression(arg)
-
-              if (refs.includes('$index')) {
-                reindex_i_expr_id = rebind_index_variable(arg, '$index', 'i', ctx)
-                reindex_j_expr_id = rebind_index_variable(arg, '$index', 'j', ctx)
-                reindex_k_expr_id = rebind_index_variable(arg, '$index', 'k', ctx)
-              } else if (refs.some((r) => r === '$it' || r.startsWith('$it.'))) {
-                patch_arg_expr_id = ctx.program.register_raw_babel_expression(arg)
-              }
-            }
-          }
-
           list_events.push({
             event_name,
             prop_name,
             handler_expr_id,
-            target_reg,
-            reindex_i_expr_id,
-            reindex_j_expr_id,
-            reindex_k_expr_id,
-            patch_arg_expr_id,
+            target_reg
           })
         }
       }
@@ -606,7 +577,7 @@ const lower_soa_loop: Step<DesugaringNode, RegId | null, Phase04Context> = pipe(
         handler_expr_id: -1,
         delegated: true,
         list_prop: ev.prop_name,
-      } as any)
+      })
     }
 
     ctx.subprogram.emit_guarded_patch(node.dirty_mask, [

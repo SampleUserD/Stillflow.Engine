@@ -243,11 +243,9 @@ function emit_soa_driver_fn(sp: SubProgram, ctx: Omit<CodegenStepCtx, 'sp'>): st
 
   const step_ctx: CodegenStepCtx = { ...ctx, sp, indent: ctx.indent + '      ' }
   const non_root_cols = col_regs.map((r, i) => ({ r, i })).filter(({ r }) => r !== root_reg)
-  const event_cols = list_events.map((_, idx) => `_e${idx}`)
   const col_decls = [
     '__roots = []',
     ...non_root_cols.map(({ i }) => `_c${i} = []`),
-    ...event_cols.map((name) => `${name} = []`),
   ].join(', ')
 
   const lines: string[] = [
@@ -261,10 +259,8 @@ function emit_soa_driver_fn(sp: SubProgram, ctx: Omit<CodegenStepCtx, 'sp'>): st
     ...(emit_mount_list(sp.mount, step_ctx) ?? []),
   ]
 
-  list_events.forEach((ev, idx) => {
-    lines.push(`${step_ctx.indent}const __ev${idx} = ${ctx.expr(ev.handler_expr_id)};`)
-    lines.push(`${step_ctx.indent}${reg(ev.target_reg)}.${ev.prop_name} = __ev${idx};`)
-    lines.push(`${step_ctx.indent}_e${idx}.push(__ev${idx});`)
+  list_events.forEach(ev => {
+    lines.push(`${step_ctx.indent}${reg(ev.target_reg)}.${ev.prop_name} = ${ctx.expr(ev.handler_expr_id)};`)
   })
 
   lines.push(`${step_ctx.indent}__roots.push(${reg(root_reg)});`)
@@ -288,52 +284,23 @@ function emit_soa_driver_fn(sp: SubProgram, ctx: Omit<CodegenStepCtx, 'sp'>): st
     lines.push(`${ctx.indent}      if (_dirty & ${col.dirty_mask || -1}) ${stmt}`)
   })
 
-  list_events.forEach((ev, idx) => {
-    if (ev.patch_arg_expr_id !== null) {
-      lines.push(`${ctx.indent}      _e${idx}[$i][1] = ${ctx.expr(ev.patch_arg_expr_id)};`)
-    }
-  })
-
   lines.push(`${ctx.indent}    },`)
 
   // swap(i, j), remove(i), clear()
   lines.push(`${ctx.indent}    swap(i, j) {`)
   lines.push(`${ctx.indent}      let t;`)
 
-  const all_arrays = ['__roots', ...non_root_cols.map(({ i }) => `_c${i}`), ...event_cols]
+  const all_arrays = ['__roots', ...non_root_cols.map(({ i }) => `_c${i}`)]
 
   for (const arr of all_arrays) {
     lines.push(`${ctx.indent}      t = ${arr}[i]; ${arr}[i] = ${arr}[j]; ${arr}[j] = t;`)
   }
-
-  list_events.forEach((ev, idx) => {
-    if (ev.reindex_i_expr_id !== null && ev.reindex_j_expr_id !== null) {
-      lines.push(`${ctx.indent}      _e${idx}[i][1] = ${ctx.expr(ev.reindex_i_expr_id)};`)
-      lines.push(`${ctx.indent}      _e${idx}[j][1] = ${ctx.expr(ev.reindex_j_expr_id)};`)
-    }
-  })
 
   lines.push(`${ctx.indent}    },`)
   lines.push(`${ctx.indent}    remove(i) {`)
 
   for (const arr of all_arrays) {
     lines.push(`${ctx.indent}      ${arr}.splice(i, 1);`)
-  }
-
-  if (event_cols.length > 0) {
-    const reindexable = list_events
-      .map((ev, idx) => ({ ev, idx }))
-      .filter(({ ev }) => ev.reindex_k_expr_id !== null)
-
-    if (reindexable.length > 0) {
-      lines.push(`${ctx.indent}      for (let k = i; k < __roots.length; k++) {`)
-
-      for (const { ev, idx } of reindexable) {
-        lines.push(`${ctx.indent}        _e${idx}[k][1] = ${ctx.expr(ev.reindex_k_expr_id!)};`)
-      }
-
-      lines.push(`${ctx.indent}      }`)
-    }
   }
 
   lines.push(`${ctx.indent}    },`)
