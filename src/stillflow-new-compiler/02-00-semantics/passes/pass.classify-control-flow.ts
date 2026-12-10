@@ -23,11 +23,23 @@ export const is_branch_tail = (node: ElementNode): node is ElementNode => node.t
 export const is_let = (node: ElementNode): node is ElementNode => node.tag === 'let'
 export const is_component_call = (node: ElementNode): node is ElementNode => /^[A-Z]/.test(node.tag)
 
+const classify_leaf: Step<HIRNode, HIRNode, Phase0200Context> = (node, context) => {
+  if (node.kind === 'expression' || node.kind === 'text') {
+    context.scopes.set(node.id, context.scope)
+
+    return node
+  }
+
+  return null
+}
+
 const classify_loop: Step<HIRNode, HIRNode, Phase0200Context> = pipe(
   guard(is_element),
   pipe(
     guard(is_loop),
     (node, context) => {
+      context.scopes.set(node.id, context.scope)
+
       const select_attribute = node.attributes.find(attribute => attribute.name === 'select')
 
       if (select_attribute === undefined) {
@@ -47,7 +59,10 @@ const classify_loop: Step<HIRNode, HIRNode, Phase0200Context> = pipe(
         select_attribute: select_attribute as { readonly kind: 'named', readonly name: string, readonly value: RawExpressionNode }
       })
 
-      context.visit_many(node.children, context)
+      context.visit_many(node.children, {
+        ...context,
+        scope: context.scope.enter_loop()
+      })
 
       return node
     }
@@ -59,12 +74,27 @@ const classify_let: Step<HIRNode, HIRNode, Phase0200Context> = pipe(
   pipe(
     guard(is_let),
     (node, context) => {
+      context.scopes.set(node.id, context.scope)
+
+      const variables = Object.fromEntries(
+        node.attributes.map(attribute => {
+          const value = get_attribute_value(attribute)
+
+          context.visit_single(value, context)
+
+          return [attribute.name, value]
+        })
+      )
+
       context.semantics.set(node.id, {
         kind: 'let-scope',
-        variables: Object.fromEntries(node.attributes.map(attribute => [attribute.name, get_attribute_value(attribute)]))
+        variables
       })
 
-      context.visit_many(node.children, context)
+      context.visit_many(node.children, {
+        ...context,
+        scope: context.scope.enter_let(Object.keys(variables))
+      })
 
       return node
     }
@@ -76,13 +106,24 @@ const classify_component_call: Step<HIRNode, HIRNode, Phase0200Context> = pipe(
   pipe(
     guard(is_component_call),
     (node, context) => {
+      context.scopes.set(node.id, context.scope)
+
+      node.attributes.forEach(attribute => {
+        if (attribute.kind === 'named') {
+          context.visit_single(attribute.value, context)
+        }
+      })
+
       context.semantics.set(node.id, {
         kind: 'component-call',
         name: node.tag,
         attributes: node.attributes
       })
 
-      context.visit_many(node.children, context)
+      context.visit_many(node.children, {
+        ...context,
+        scope: context.scope.enter_component(node.tag, node.attributes.map(attribute => attribute.name))
+      })
 
       return node
     }
@@ -92,6 +133,8 @@ const classify_component_call: Step<HIRNode, HIRNode, Phase0200Context> = pipe(
 const classify_native_element: Step<HIRNode, HIRNode, Phase0200Context> = pipe(
   guard(is_element),
   (node, context) => {
+    context.scopes.set(node.id, context.scope)
+
     const statics = node.attributes.filter(attribute => is_attribute_static(attribute)).map(attribute => [attribute.name, get_static_attribute_value(attribute)])
     const dynamics = node.attributes.filter(attribute => is_attribute_dynamic(attribute) && !(attribute.name.startsWith('on') || attribute.name.startsWith('sf:'))).map(attribute => [attribute.name, get_attribute_value(attribute)])
     const events = node.attributes.filter(attribute => is_attribute_dynamic(attribute) && (attribute.name.startsWith('on') || attribute.name.startsWith('sf:'))).map(attribute => [attribute.name.startsWith('sf:') ? attribute.name.slice(3) : attribute.name.slice(2), get_attribute_value(attribute)])
@@ -115,7 +158,10 @@ export const classify = choice(
     classify_let,
     choice(
       classify_component_call,
-      classify_native_element
+      choice(
+        classify_native_element,
+        classify_leaf
+      )
     )
   )
 )

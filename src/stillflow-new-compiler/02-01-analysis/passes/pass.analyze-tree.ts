@@ -137,17 +137,12 @@ export function analyze_tree(context: Phase0201Context): Phase0201Context {
       let let_mask = 0
 
       for (const expression of Object.values(semantics.variables)) {
-        if (expression.kind === 'expression') {
-          let_mask = merge_masks(let_mask, get_expression_mask(expression.id))
-        } else if (expression.kind === 'element') {
-          const report = synthesize_single(expression, true)
+        const report = synthesize_single(expression, true)
 
-          let_mask = merge_masks(let_mask, report.combined_mask)
-        }
+        let_mask = merge_masks(let_mask, report.combined_mask)
       }
 
       const body_report = synthesize_children(element.children)
-
       const total_mask = merge_masks(let_mask, body_report.combined_mask)
 
       verdicts.set(element.id, {

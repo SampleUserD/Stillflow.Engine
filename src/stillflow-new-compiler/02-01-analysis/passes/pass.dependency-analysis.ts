@@ -67,7 +67,7 @@ function collect_expressions(root: HIRNode, context: Phase0201Context, out: RawE
   }
 }
 
-export function analyze_dependencies(roots: readonly HIRNode[], context: Phase0201Context, local_variables?: ReadonlyMap<NodeId, ReadonlySet<string>>): Phase0201Context {
+export function analyze_dependencies(roots: readonly HIRNode[], context: Phase0201Context): Phase0201Context {
   const trie = new BitmaskTrie()
   const expression_masks = new Map<NodeId, number>()
 
@@ -81,7 +81,7 @@ export function analyze_dependencies(roots: readonly HIRNode[], context: Phase02
     const expression = expression_node.expression
     const refs = extract_references_from_expression(expression)
 
-    const locals = local_variables?.get(expression_node.id)
+    const scope = context.scopes.get(expression_node.id)
 
     let combined_mask = 0
 
@@ -89,7 +89,9 @@ export function analyze_dependencies(roots: readonly HIRNode[], context: Phase02
       const path = ref.split('.')
       const root_identifier = path[0]
 
-      if (root_identifier === '$it' || root_identifier === '$index' || locals?.has(root_identifier)) {
+      const origin = scope?.resolve(root_identifier) || 'global'
+
+      if (origin !== 'global') {
         continue
       }
 

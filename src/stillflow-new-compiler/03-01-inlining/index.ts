@@ -143,6 +143,16 @@ function resolve_expression_record(record: Readonly<Record<string, RawExpression
   return result
 }
 
+const expand = (list: readonly DesugaringNode[], ctx: Phase0301Context): DesugaringNode[] => {
+  return list.flatMap(entry => {
+    if (entry.kind === 'local-scope') {
+      return expand(entry.body, { ...ctx, substitutions: new Map(ctx.substitutions).set(entry.name, resolve_hir_node(entry.initializer, ctx)) })
+    }
+
+    return [ctx.visit_single(entry, ctx)]
+  })
+}
+
 const inline_static_text: Step<DesugaringNode, StaticText, Phase0301Context> = pipe(
   guard(is_static_text),
   (node, context): StaticText => ({
@@ -152,27 +162,46 @@ const inline_static_text: Step<DesugaringNode, StaticText, Phase0301Context> = p
   })
 )
 
-const inline_dynamic_text: Step<DesugaringNode, DynamicText | StaticText, Phase0301Context> = pipe(
+const inline_dynamic_text: Step<DesugaringNode, DesugaringNode, Phase0301Context> = pipe(
   guard(is_dynamic_text),
   (node, context) => {
     if (types.isIdentifier(node.value.expression)) {
       const direct = context.substitutions.get(node.value.expression.name)
 
-      if (direct !== undefined && direct.kind === 'text') {
-        return {
-          id: context.ids.next(),
-          kind: 'static-text',
-          value: direct.text
-        } satisfies StaticText
+      if (direct !== undefined) {
+        if (direct.kind === 'text') {
+          return {
+            id: context.ids.next(),
+            kind: 'static-text',
+            value: direct.text
+          } satisfies StaticText
+        }
+
+        if (direct.kind === 'expression') {
+          return {
+            id: context.ids.next(),
+            kind: 'dynamic-text',
+            value: direct,
+            dirty_mask: node.dirty_mask
+          } satisfies DynamicText
+        }
+
+        if (direct.kind === 'element') {
+          return context.visit_single(context.desugar_single(direct), context)
+        }
       }
     }
 
-    return {
-      id: context.substitutions.size > 0 ? context.ids.next() : node.id,
-      kind: 'dynamic-text',
-      value: resolve_expression_node(node.value, context),
-      dirty_mask: node.dirty_mask
-    } satisfies DynamicText
+    if (types.isExpression(node.value.expression)) {
+      return {
+        id: context.substitutions.size > 0 ? context.ids.next() : node.id,
+        kind: 'dynamic-text',
+        value: resolve_expression_node(node.value, context),
+        dirty_mask: node.dirty_mask
+      } satisfies DynamicText
+    }
+
+    return context.visit_single(context.desugar_single(node.value), context)
   }
 )
 
@@ -238,21 +267,19 @@ const inline_branch_block: Step<DesugaringNode, BranchBlock, Phase0301Context> =
   })
 )
 
-const inline_local_scope: Step<DesugaringNode, LocalScope, Phase0301Context> = pipe(
+const inline_local_scope: Step<DesugaringNode, DesugaringNode, Phase0301Context> = pipe(
   guard(is_local_scope),
-  (node, context): LocalScope => {
+  (node, context) => {
     const resolved_init = resolve_hir_node(node.initializer, context)
 
     // Локальная переменная <let> перекрывает одноимённый пропс родительского инлайна
     let inner_context = context
 
-    if (context.substitutions.has(node.name)) {
-      const next_subs = new Map(context.substitutions)
+    const next_subs = new Map(context.substitutions)
 
-      next_subs.delete(node.name)
+    next_subs.set(node.name, resolved_init)
 
-      inner_context = { ...context, substitutions: next_subs }
-    }
+    inner_context = { ...context, substitutions: next_subs }
 
     return {
       id: context.substitutions.size > 0 ? context.ids.next() : node.id,
@@ -326,7 +353,7 @@ const inline_single: Step<DesugaringNode, DesugaringNode, Phase0301Context> = ch
   )
 )
 
-const inline_many = iterate(inline_single)
+const inline_many = expand
 
 export function inline_components(root: DesugaringNode, base: Phase03Context, desugar_single: (node: HIRNode) => DesugaringNode): DesugaringNode {
   const context: Phase0301Context = {

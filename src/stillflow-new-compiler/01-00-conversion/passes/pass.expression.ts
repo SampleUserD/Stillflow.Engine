@@ -9,6 +9,10 @@ export const convert_expression: Step<types.Node, HIRNode | HIRNode[], Phase01Co
       return null
     }
 
+    if (types.isJSXElement(node.expression)) {
+      return context.visit_single(node.expression, context)
+    }
+
     return {
       id: context.ids.next(),
       kind: 'expression',

@@ -176,14 +176,6 @@ function rebind_index_expression(expr_node: ExpressionNode, ctx: Phase04Context)
   return ctx.program.register_raw_babel_expression(rewritten)
 }
 
-function rebind_index_variable(expr: types.Expression, from_var: string, to_var: string, ctx: Phase04Context): number {
-  const subs = new Map<string, HIRNode>([
-    [from_var, { id: ctx.ids.next(), kind: 'expression', expression: types.identifier(to_var) }],
-  ])
-
-  return ctx.program.register_raw_babel_expression(substitute_babel_expression(expr, subs))
-}
-
 // 4. Клонируемое поддерево: CLONE_TEMPLATE + CHILD_AT + привязка динамики
 const lower_cloneable: Step<DesugaringNode, RegId | null, Phase04Context> = is_cloneable(
   (node, ctx) => {
@@ -387,17 +379,7 @@ const lower_branch_block: Step<DesugaringNode, RegId | null, Phase04Context> = p
 const lower_local_scope: Step<DesugaringNode, RegId | null, Phase04Context> = pipe(
   guard(is_local_scope),
   (node, ctx) => {
-    const init_expr =
-      node.initializer.kind === 'expression'
-        ? node.initializer.expression
-        : types.stringLiteral(node.initializer.kind === 'text' ? node.initializer.text : '')
-    const expr_id = ctx.program.register_raw_babel_expression(init_expr)
-    const mask = ctx.program.tables.verdicts.get(node.id)?.dirty_mask ?? 0
-
-    ctx.subprogram.add_local(node.name, expr_id, mask)
-
     lower_many(node.body, ctx)
-
     return null
   }
 )

@@ -44,11 +44,16 @@ declare global {
       },
       if: {
         condition: boolean
+      } | {
+        when: boolean
       },
       elif: {
         condition: boolean
+      } | {
+        when: boolean
       },
-      else: {}
+      else: {},
+      let: Record<string, any>
     }
   }
 }
