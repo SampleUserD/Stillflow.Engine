@@ -153,11 +153,11 @@ export class FenwickCollection<T> extends GleeCollection<T> {
         site(this._data[index], index - this._shift)
       }
     } else {
-      let logical: number = this._shift
+      let logical: number = 0
 
       for (let physical = this._shift, size = this._data.length; physical < size; physical++) {
-        if (this._removes.has(physical) === false) {
-          site(this._data[logical], logical++ - this._shift)
+        if (this._removes.has(physical - this._shift) === false) {
+          site(this._data[physical], logical++)
         }
       }
     }

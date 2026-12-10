@@ -81,9 +81,11 @@ export class Stillflow<T extends Mapping = Mapping> {
     this._commiting = true
 
     this._options.strategy(() => {
-      this._kernel.commit()
-
-      this._commiting = false
+      try {
+        this._kernel.commit()
+      } finally {
+        this._commiting = false
+      }
     })
   }
 

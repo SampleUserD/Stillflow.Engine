@@ -100,8 +100,5 @@
     "@types/babel__core": {
       "optional": true
     }
-  },
-  "dependencies": {
-    "@stillflow/engine": "^1.0.6"
   }
 }

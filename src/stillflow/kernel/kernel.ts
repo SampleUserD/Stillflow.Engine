@@ -54,16 +54,18 @@ export class Kernel<T extends Mapping = Mapping> implements AbstractState<T> {
       throw new Error(`Can not "kernel.commit()" within commit`)
     }
 
-    this._commiting = true
+    try {
+      this._commiting = true
 
-    this._before.dispatch()
+      this._before.dispatch()
 
-    for (const buffer of this._buffers) {
-      buffer.commit(this._state)
+      for (const buffer of this._buffers) {
+        buffer.commit(this._state)
+      }
+
+      this._after.dispatch()
+    } finally {
+      this._commiting = false
     }
-
-    this._after.dispatch()
-
-    this._commiting = false
   }
 }

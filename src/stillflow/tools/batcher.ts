@@ -20,11 +20,13 @@ export class Batcher {
 
       this._tasks.clear()
 
-      for (const task of tasks) {
-        task()
+      try {
+        for (const task of tasks) {
+          task()
+        }
+      } finally {
+        this._commiting = false
       }
-
-      this._commiting = false
     })
   }
 }
