@@ -79,9 +79,9 @@
     "prepublishOnly": "npm run build"
   },
   "devDependencies": {
-    "@babel/core": "^8.1.4",
-    "@babel/plugin-syntax-jsx": "^8.0.1",
-    "@babel/preset-typescript": "^8.0.7",
+    "@babel/core": "^8.1.5",
+    "@babel/plugin-syntax-jsx": "^8.1.5",
+    "@babel/preset-typescript": "^8.1.5",
     "@types/babel__core": "^7.20.5",
     "@types/jsdom": "^30.0.0",
     "@types/node": "^26.6.6",
