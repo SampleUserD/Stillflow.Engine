@@ -42,9 +42,9 @@ function compile_jsx_e2e(entry_name: string, components_jsx: Record<string, { pa
 
   // 03-00 -> 03-01 -> 04-00 -> 05-00
   const desugar_single = (node: any) => desugar(p21, node).node
-  const desugared_root = desugar_single(hir_root)
-  const inlined_root = inline_components(desugared_root, { ...p21, visit_single: null as any, visit_many: null as any }, desugar_single)
-  const program = lower_to_program(inlined_root, { ...p21, desugar_single })
+  const desugared_root = desugar(p21, hir_root)
+  const inlined_root = inline_components(desugared_root.node, desugared_root.context, desugar_single)
+  const program = lower_to_program(inlined_root, { ...desugared_root.context, desugar_single })
 
   return { program, code: generate_dom_code(program) }
 }

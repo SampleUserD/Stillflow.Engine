@@ -265,8 +265,13 @@ const desugar_many = iterate(desugar_single)
 export function desugar(base_context: Phase0201Context, root: HIRNode): { node: DesugaringNode, context: Phase03Context } {
   const context: Phase03Context = {
     ...base_context,
+    desugared_components: new Map(),
     visit_single: desugar_single,
     visit_many: desugar_many
+  }
+
+  for (const [name, definition] of base_context.components) {
+    context.desugared_components.set(name, desugar_single(definition, context))
   }
 
   return {

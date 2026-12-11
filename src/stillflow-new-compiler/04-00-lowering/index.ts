@@ -390,7 +390,7 @@ const lower_subroutine_call: Step<DesugaringNode, RegId | null, Phase04Context> 
     let target_sp_id = ctx.program.get_recursive_sp(node.target)
 
     if (target_sp_id === undefined) {
-      const target_hir = ctx.components.get(node.target)
+      const target_hir = ctx.desugared_components.get(node.target)
 
       if (target_hir === undefined) {
         return null
@@ -402,9 +402,7 @@ const lower_subroutine_call: Step<DesugaringNode, RegId | null, Phase04Context> 
       target_sp_id = target_sp.id
       ctx.program.register_recursive_sp(node.target, target_sp_id)
 
-      const desugared = ctx.desugar_single(target_hir)
-
-      lower_single(desugared, { ...ctx, subprogram: target_sp, parent_reg: null })
+      lower_single(target_hir, { ...ctx, subprogram: target_sp, parent_reg: null })
     }
 
     const props = Object.entries(node.arguments).map(([k, v]) =>
@@ -594,13 +592,7 @@ const lower_single: Step<DesugaringNode, RegId | null, Phase04Context> = choice(
 const lower_many = iterate(lower_single)
 
 export function lower_to_program(root: DesugaringNode, base: Omit<Phase04Context, 'program' | 'subprogram' | 'parent_reg'>): ProgramModule {
-  const components = new Map<string, DesugaringNode>()
-
-  for (const [name, definition] of base.components) {
-    components.set(name, base.desugar_single(definition))
-  }
-
-  const program = new ProgramBuilder(base, components)
+  const program = new ProgramBuilder(base, base.desugared_components)
   const entry = program.create_subprogram('root', null)
 
   lower_single(root, { ...base, program, subprogram: entry, parent_reg: null })

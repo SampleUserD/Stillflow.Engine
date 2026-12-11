@@ -293,6 +293,7 @@ export type DesugaringNode =
 export interface CompilationTables {
   readonly ids: NodeIdGenerator
   readonly components: Map<string, HIRNode>
+  readonly desugared_components: Map<string, DesugaringNode>
   readonly scopes: Map<NodeId, SemanticScope>
   readonly semantics: Map<NodeId, Semantics>
   readonly verdicts: Map<NodeId, NodeVerdict>
@@ -317,12 +318,12 @@ export interface Phase0201Context extends Pick<CompilationTables, 'ids' | 'scope
   readonly blueprints: ReadonlyMap<string, ComponentBlueprint>
 }
 
-export interface Phase03Context extends Pick<CompilationTables, 'ids' | 'scopes' | 'bitmask_trie' | 'components' | 'semantics' | 'verdicts'> {
+export interface Phase03Context extends Pick<CompilationTables, 'ids' | 'scopes' | 'bitmask_trie' | 'desugared_components' | 'components' | 'semantics' | 'verdicts'> {
   visit_single(node: HIRNode, context: Phase03Context): DesugaringNode
   visit_many(node: readonly HIRNode[], context: Phase03Context): DesugaringNode[]
 }
 
-export interface Phase0301Context extends Pick<CompilationTables, 'ids' | 'scopes' | 'bitmask_trie' | 'components' | 'semantics' | 'verdicts'> {
+export interface Phase0301Context extends Pick<CompilationTables, 'ids' | 'scopes' | 'bitmask_trie' | 'desugared_components' | 'components' | 'semantics' | 'verdicts'> {
   readonly substitutions: Map<string, HIRNode>
 
   desugar_single(node: HIRNode): DesugaringNode

@@ -359,9 +359,14 @@ export function inline_components(root: DesugaringNode, base: Phase03Context, de
   const context: Phase0301Context = {
     ...base,
     substitutions: new Map(),
+    desugared_components: new Map(),
     desugar_single,
     visit_single: (node, ctx) => inline_single(node, ctx)!,
     visit_many: (nodes, ctx) => inline_many(nodes, ctx) || []
+  }
+
+  for (const [name, definition] of [...base.desugared_components]) {
+    base.desugared_components.set(name, inline_single(definition, context)!)
   }
 
   return inline_single(root as DesugaringNode, context)!
