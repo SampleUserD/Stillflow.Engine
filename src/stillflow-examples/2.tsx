@@ -1,4 +1,7 @@
 import { runtime } from '@stillflow/engine'
+import { Button } from './helpers/button'
+
+export * from './helpers/button'
 
 const { $ } = runtime
 
@@ -12,12 +15,13 @@ function AnotherView(t: number) {
   )
 }
 
-function LetTestView(t: number) {
+export function LetTestView(t: number) {
   let x = 0, y = 0, z = 0, m = 0
 
   return (
     <let x={t} y={50} z={<AnotherView t={y + y} />}>
       <let m={500}>
+        <Button text="Hello!" />
         <div>{x} + {y} + {m} = {x + y + m}</div>
         {z} + {m} = {m + 200}
       </let>

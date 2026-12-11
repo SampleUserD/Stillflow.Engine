@@ -2,46 +2,15 @@ import { Options } from "@/stillflow-new-compiler/vm-abstracts"
 import { CORE_TARGET_ID } from "@/stillflow-new-compiler/vm-abstracts/vm.instruction"
 import { NodePath, PluginObject, types } from "@babel/core"
 import { collect_components } from "./collect-components"
-import { collect_imports } from "./collect-imports"
-import { find_component } from "./find-component"
+import { extract_imports_from_body } from "@/stillflow-plugins/plugin.module.collect-imports"
 
-export default function StillflowTargets({ node_module, path, babel, fs, parser }, options: Options) {
-  const { existsSync, readFileSync, statSync } = fs
+import collect_transitive_components_factory from "@/stillflow-plugins/plugin.module.collect-transitive"
+
+export default function StillflowTargets({ babel, node_module, path, fs, parser }, options: Options) {
   const { types } = babel
-  const { parse } = parser
-  const { createRequire } = node_module
+  const collect_transitive_components = collect_transitive_components_factory({ path, node_module, fs, parser })
 
-  const require = createRequire(import.meta.url)
-
-  function resolve_import(source: string, filename: string): string | Error {
-    try {
-      return require.resolve(source, { paths: [path.dirname(filename)] })
-    } catch (error) {
-
-      const base = path.resolve(path.dirname(filename), source)
-      const extensions = ['.ts', '.tsx', '.jsx', '.js']
-
-      for (const extension of extensions) {
-        const fullname = base + extension
-
-        if (existsSync(fullname)) {
-          return fullname
-        }
-      }
-
-      if (existsSync(base) && statSync(base).isDirectory()) {
-        for (const extension of extensions) {
-          const fullname = path.join(base, `index${extension}`)
-
-          if (existsSync(fullname)) {
-            return fullname
-          }
-        }
-      }
-
-      return error
-    }
-  }
+  let uid = 0
 
   return function StillflowTarget(): PluginObject<any> {
     return {
@@ -50,41 +19,8 @@ export default function StillflowTargets({ node_module, path, babel, fs, parser 
         Program: {
           enter(program_path, state) {
             const components = collect_components(program_path, state)
-            const imports = collect_imports(program_path)
-            const filename = state.filename || 'unknown'
 
-            let uid = 0
-
-            for (const [local_name, import_info] of imports) {
-              if (components.has(local_name)) {
-                continue
-              }
-
-              const resolved_import = resolve_import(import_info.source, filename)
-
-              if (resolved_import instanceof Error) {
-                console.error(`[stillflow] Could not import file "${import_info.source}: "`, resolved_import)
-                continue
-              }
-
-              const source = readFileSync(resolved_import, 'utf-8')
-
-              const ast = parse(source, {
-                sourceType: 'module',
-                plugins: ['jsx', 'typescript'],
-              })
-
-              if (ast == null) {
-                console.warn(`[stillflow] File is not found: ${resolved_import}`)
-                return
-              }
-
-              const component = find_component(ast, import_info.imported_name, resolved_import)
-
-              if (component) {
-                components.set(local_name, component)
-              }
-            }
+            collect_transitive_components(extract_imports_from_body(program_path.node.body), components, state.filename || 'unknown')
 
             const jsx_elements: NodePath<types.JSXElement>[] = []
 

@@ -6,7 +6,7 @@ export type Component = {
     ids: string[],
     defaults: Record<string, string>
   },
-  body: types.JSXElement,
+  body: types.JSXElement | types.JSXFragment,
   filename: string,
   scope: Scope
 }
