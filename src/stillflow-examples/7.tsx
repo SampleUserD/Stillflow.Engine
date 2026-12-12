@@ -1,6 +1,6 @@
 import { runtime } from "@stillflow/engine"
 import { LetTestView } from "./2"
-import { Button } from "./2"
+import { Button, Span } from "./2"
 
 const { $ } = runtime
 
@@ -13,8 +13,8 @@ function TreeNode(depth: number) {
       </if>
       <else>
         <div>Hello {depth}! Hello {depth}! Hello {depth}!</div>
-        <TreeNode depth={depth + 1} />
         <LetTestView t={1} />
+        <TreeNode depth={depth + 1} />
       </else>
     </div>
   )

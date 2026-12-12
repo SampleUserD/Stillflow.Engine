@@ -18,6 +18,8 @@ function sync_for<T>(
 ): void {
   let adapter = list_adapters.get(state_key) as ListStorageAdapter<T> | undefined;
 
+  const is_initial_mount = !adapter
+
   if (!adapter) {
     adapter = create_list_adapter(factory);
     list_adapters.set(state_key, adapter as ListStorageAdapter<unknown>);
@@ -25,8 +27,10 @@ function sync_for<T>(
 
   const delta = source.flush();
 
+  const needs_to_be_hydrated = is_initial_mount && !delta.replaces && !delta.addes && source.size > 0
+
   // 1. Первичное монтирование или полная замена (deserialize)
-  if (delta.replaces) {
+  if (needs_to_be_hydrated || delta.replaces) {
     adapter.clear_all(parent, exclusive);
 
     const len = source.size;
