@@ -10,3 +10,4 @@ css/
 *.exe
 *.tsbuildinfo
 !examples/demo/*.html
+!examples/demo/**/*.css
