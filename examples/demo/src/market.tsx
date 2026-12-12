@@ -112,10 +112,13 @@ resetStats()
 const update = $(
   <main style="font-family: system-ui, -apple-system, sans-serif; max-width: 860px; margin: 1.5rem auto; padding: 0 1rem; color: #111827;">
     <nav style="margin-bottom: 1rem; display: flex; justify-content: space-between; align-items: center;">
+      <span style="font-size: 0.85rem; color: #6b7280;">@stillflow/engine • Schema & Batcher</span>
       <a href="./index.html" style="color: #2563eb; text-decoration: none; font-weight: 500;">
         ← Task & JSON State Inspector
       </a>
-      <span style="font-size: 0.85rem; color: #6b7280;">@stillflow/engine • Schema & Batcher</span>
+      <a href="./file-system.html" style="color: #2563eb; text-decoration: none; font-weight: 500;">
+        File System →
+      </a>
     </nav>
 
 

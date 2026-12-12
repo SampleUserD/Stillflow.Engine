@@ -95,6 +95,9 @@ const update = $(
       <a href="./market.html" style="color: #2563eb; text-decoration: none; font-weight: 500;">
         Live Market Monitor (Batcher) →
       </a>
+      <a href="./file-system.html" style="color: #2563eb; text-decoration: none; font-weight: 500;">
+        File System →
+      </a>
     </nav>
 
     <h1 style="margin: 0 0 0.5rem;">Stillflow State & JSON Snapshot Inspector</h1>

@@ -10,6 +10,7 @@ export default defineConfig({
   build: {
     rollupOptions: {
       input: {
+        fs: fileURLToPath(new URL('./file-system.html', import.meta.url)),
         main: fileURLToPath(new URL('./index.html', import.meta.url)),
         market: fileURLToPath(new URL('./market.html', import.meta.url)),
       },
