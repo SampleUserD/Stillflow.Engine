@@ -85,7 +85,7 @@
     "@types/babel__core": "^7.20.5",
     "@types/jsdom": "^30.0.0",
     "@types/node": "^26.6.6",
-    "jsdom": "^31.0.1",
+    "jsdom": "^31.2.0",
     "typescript": "^5.9.3",
     "vite": "^8.4.1",
     "vite-plugin-dts": "^5.1.2",
