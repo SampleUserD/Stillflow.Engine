@@ -17,7 +17,7 @@ function App() {
         <a href="./market.html" style="color: #2563eb; text-decoration: none; font-weight: 500;">
           Live Market Monitor (Batcher) →
         </a>
-        <a href="./market.html" style="color: #2563eb; text-decoration: none; font-weight: 500;">
+        <a href="./index.html" style="color: #2563eb; text-decoration: none; font-weight: 500;">
           State & Snapshot Inspector →
         </a>
       </nav>
