@@ -28,14 +28,36 @@ function App() {
 
       <main class="workspace">
         <aside class="sidebar">
+          <div class="sidebar-header">
+            <span>EXPLORER</span>
+            <div class="sidebar-actions">
+              <button type={"button" as const} class="icon-btn" title="New File" onclick={() => fs.start_create("file")}>+ 📄</button>
+              <button type={"button" as const} class="icon-btn" title="New Folder" onclick={() => fs.start_create("folder")}>+ 📁</button>
+            </div>
+          </div>
+
           <ul class="tree-list">
-            <FileTreeBranch node={fs.root} index={0} depth={0} fs={fs} parent_collection={null} />
+            <FileTreeBranch node={fs.root} depth={0} fs={fs} />
           </ul>
         </aside>
 
         <section class="content">
           <FileList fs={fs} />
-          <pre class="preview">{fs.preview_text}</pre>
+
+          <if condition={fs.is_editing_file}>
+            <textarea
+              class="editor-area"
+              value={fs.active_node?.content || ""}
+              oninput={(e) => {
+                e.stopPropagation()
+                fs.update_file_content(e.target.value)
+              }}
+              placeholder="Write code or notes here..."
+            />
+          </if>
+          <else>
+            <pre class="preview">{fs.preview_text}</pre>
+          </else>
         </section>
       </main>
     </div>

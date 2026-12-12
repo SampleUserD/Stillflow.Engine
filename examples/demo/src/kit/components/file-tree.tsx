@@ -1,9 +1,9 @@
-import { collections, runtime } from "@stillflow/engine"
+import { runtime } from "@stillflow/engine"
 import { FsNode, FileSystemController } from "../state/fs.controller"
 
 const { $it, $index } = runtime
 
-export function FileTreeBranch(node: FsNode, index: number, depth: number, fs: FileSystemController, parent_collection: collections.Flushable<FsNode>) {
+export function FileTreeBranch(node: FsNode, depth: number, fs: FileSystemController) {
   let indent = 0, hasChildren = false, isFolder = false
 
   return (
@@ -16,7 +16,7 @@ export function FileTreeBranch(node: FsNode, index: number, depth: number, fs: F
           <if condition={isFolder}>
             <span class="tree-caret" onclick={(event) => {
               event.stopPropagation()
-              fs.toggle_folder(node, index, parent_collection)
+              fs.toggle_folder(node)
             }}>
               {node.expanded ? "▾ " : "▸ "}
             </span>
@@ -26,6 +26,26 @@ export function FileTreeBranch(node: FsNode, index: number, depth: number, fs: F
           </else>
           <span>{node.name}</span>
         </div>
+
+        <if condition={fs.creating_type !== null && fs.current_folder === node}>
+          <div class="inline-create" style={`padding-left: ${(depth + 1) * 14 + 8}px`}>
+            <input
+              type="text"
+              class="inline-input"
+              placeholder={fs.creating_type === "folder" ? "folder-name..." : "file.tsx..."}
+              onblur={() => fs.cancel_create()}
+              onkeydown={(e) => {
+                const input = e.target
+                if (e.key === "Enter") {
+                  fs.commit_create(input.value)
+                  input.value = String()
+                } else if (e.key === "Escape") {
+                  fs.cancel_create()
+                }
+              }}
+            />
+          </div>
+        </if>
 
         <if condition={isFolder && hasChildren && node.expanded}>
           <ul class="tree-list">
