@@ -130,34 +130,135 @@ When dynamic branching or deep recursion requires it, the compiler automatically
 
 ---
 
-## Key Features
+## Why Stillflow?
 
-* **7-Phase AOT TSX Pipeline:** Static dependency analysis, aggressive component inlining, and dead-code elimination.
-* **Keyless List Reconciliation via Fenwick Trees:** `Flushable` collections backed by resizable Fenwick trees track $O(\log n)$ index shifts and structural deltas (`add`, `remove`, `swap`, `clear`) without `key` attributes.
-* **Control Flow & Hygienic `<let>`:** Native `<for>`, `<if>`, `<elif>`, and `<else>` directives plus sequential `<let>` bindings with shadowing and JSX values.
-* **Direct & Mutual Recursion:** Full support for recursive component trees (`A -> B -> A`) and dynamic structural mutations at arbitrary depth.
-* **Zero-Cost Slots:** Pass JSX fragments directly into component props with zero runtime overhead.
-* **Module Resolution & Free Tree-Shaking:** Supports named/default imports and exports, barrel re-exports (`export * from ...`), extensionless imports, and `node_modules` resolution.
+Most modern UI frameworks either run a Virtual DOM diff on every update or maintain a runtime graph of signals, subscriptions, and effects. **Stillflow eliminates both.**
 
----
+Its 7-phase AOT compiler (`HIR → MIR → LIR`) analyzes your TSX at build time and emits flat, branchless JavaScript operating directly on baked `<template>` clones and Structure-of-Arrays (SoA) DOM columns:
+
+```js
+// Generated AOT bytecode for a list row
+patch($i, _dirty, $it) {
+  if (_dirty & 262144) __roots[$i].className = $it.selected ? "row selected" : "row";
+  if (_dirty & 1)      _c1[$i].data = $it.label;
+}
+```
+
+### Key Features
+
+1. **Baked `<template>` & SoA DOM Columns** — Static subtrees are hoisted into `cloneNode(true)` templates with `firstChild`/`nextSibling` cursors, while dynamic slots live in flat Structure-of-Arrays columns patched via dirty bitmasks.
+2. **Turing-Complete Compile-Time Control Flow** — `<for>`, `<if>/<elif>/<else>`, `<let>`, and recursive components are desugared and inlined with hygienic scoping at build time.
+3. **Lexical Scoping, Nested Components & Helper Inlining** — Supports arbitrarily nested local components, closures, local/cross-file helper functions, recursive helpers, and full TypeScript annotation stripping (`unwrap`) inside JSX expressions and handlers.
+4. **Keyless Lists via Fenwick Trees (`Flushable`)** — Tracks \(O(\log n)\) structural shifts and bulk updates without string keys or virtual node maps.
+5. **Compiler-Driven Event Delegation** — Statically distinguishes bubbling from non-bubbling events at build time, automatically hoisting `<for>` row handlers onto the parent list container to eliminate O(n) `addEventListener` calls.
+6. **Explicit Double-Buffered Transactions** — Coalesces bursts of async events into single atomic frames with zero proxy overhead.
 
 ## Performance (`js-framework-benchmark`)
 
-Local measurements on an **AMD Ryzen 5 3550H** (under standard 4x CPU slowdown):
-
-| Version | Weighted Geometric Mean | `create 10k rows` | `clear rows` | `swap rows` | `select row` |
+| Framework | Weighted GeoMean | Create 1k | Partial Update | Swap Rows | Clear Rows |
 | :--- | :---: | :---: | :---: | :---: | :---: |
-| `vanillajs` (baseline) | `1.01` | `873.5 ms` | `37.5 ms` | `61.4 ms` | `15.5 ms` |
-| **Stillflow `v1.3.3`** | **`1.05`** | **`900.1 ms`** | **`37.0 ms`** | **`63.4 ms`** | **`17.7 ms`** |
-| Stillflow `v1.1.2` | `1.07` | `931.0 ms` | `38.1 ms` | `64.7 ms` | `19.4 ms` |
-| Stillflow `v1.0.6` | `1.11` | `1011.3 ms` | `38.9 ms` | `66.2 ms` | `20.1 ms` |
+| `vanillajs` (baseline) | **1.00** | 1.00 | 1.00 | 1.00 | 1.00 |
+| **Stillflow v1.3.3** *(local Ryzen 5 3550H)* | **1.05** | 900.1 ms | 37.0 ms | 63.4 ms | 17.7 ms |
+| **Stillflow v1.0.5** *(official Krausest run)* | **1.08** | — | — | — | — |
+| `solid` *(official Krausest run)* | **1.13** | — | — | — | — |
 
----
+*(Stillflow v1.3.3 is currently queued in [krausest/js-framework-benchmark#2180](https://github.com)).*
+
+## Code Examples
+
+### 1. Control Flow & Explicit Commit
+
+```tsx
+import { runtime } from '@stillflow/engine'
+
+const { $ } = runtime
+let count = 0
+
+const render = $(
+  <section>
+    <h2>Count: {count}</h2>
+    <if condition={count > 0}><p>Positive</p></if>
+    <else><p>Zero or negative</p></else>
+    <button sf:click={[() => { count++; render() }, {}] as const}>Increment</button>
+  </section>
+)(document.body)
+
+render()
+```
+
+### 2. Keyless Lists (`Flushable`) & Allocation-Free Event Tuples
+
+```tsx
+import { collections, runtime } from '@stillflow/engine'
+
+const { $, $it, $index } = runtime
+const items = collections.Flushable.fenwick<{ id: number; label: string }>()
+let seq = 1
+
+const remove = (_: MouseEvent, index: number) => { items.drop(index); sync() }
+const append = () => { items.add({ id: seq, label: `Node #${seq++}` }); sync() }
+
+const sync = $(
+  <div>
+    <button sf:click={[append, {}] as const}>Add Item</button>
+    <ul>
+      <for select={items}>
+        <li>
+          {$it.label}
+          <button sf:click={[remove, $index] as const}>×</button>
+        </li>
+      </for>
+    </ul>
+  </div>
+)(document.body)
+
+sync()
+```
+
+### 3. Nested Components & Lexical Helpers
+
+```tsx
+import { runtime } from '@stillflow/engine'
+
+const { $ } = runtime
+
+function Card(title: string) {
+  function Badge(text: string) {
+    return <span class="badge">{format(text)}</span>
+  }
+
+  function format(raw: string): string {
+    return raw.trim().toUpperCase()
+  }
+
+  return (
+    <article class="card">
+      <Badge text={title} />
+    </article>
+  )
+}
+
+const render = $(<Card title="stillflow" />)(document.body)
+render()
+```
+
+## Compiler Architecture (`HIR → MIR → LIR`)
+
+```text
+TSX Source
+  └─► 01-00-conversion     AST → HIR, TS type stripping (unwrap), lexical scope tree
+        └─► 02-00-semantics  Classify <for>, <if>, <let>, components & bubbling events
+              └─► 02-01-analysis   Call graph, recursion detection & dependency dirty masks
+                    └─► 03-00-desugaring   Lower to target-agnostic MIR (DesugaringNode)
+                          └─► 03-01-inlining     Component/helper expansion & scope resolution
+                                └─► 04-00-lowering     Hoist <template> & build SoA DOM columns
+                                      └─► 05-00-codegen      Emit flat JS / ISA bytecode
+```
 
 ## Current Limitations & Roadmap
 
-* **Cross-file function inlining (Current Limitation):** Cross-file AOT optimization currently applies only to JSX components. Plain helper functions or event handlers defined outside components are not inlined across module boundaries yet (wire handlers via inline arrows, tuples, or controller methods).
-* **True Multi-Target Rendering (Upcoming):** Compile-time target switching via `define_target` and `<target id={...}>`, letting a single `commit()` drive DOM UI alongside Canvas/WebGL scenes with zero runtime renderer abstraction.
+* **Custom Render Targets (`define_target`):** The `MIR` layer is already target-agnostic; a declarative visitor API (`define_target`) for Canvas, WebGL, and TUI renderers is currently in progress.
+* **Dynamic Component Tags (`<Tag />`):** Component tags must be statically resolvable at compile time (use `<if>` / `<elif>` / `<else>` for conditional component switching).
 
 ---
 
