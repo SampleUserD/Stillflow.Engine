@@ -1,5 +1,6 @@
 import { ProgramBuilder, SubProgramBuilder } from '@/stillflow-new-compiler/00-00-shared/builder'
 import type { RegId } from '@/stillflow-new-compiler/00-00-shared/types'
+import { ComponentEntry, HelperEntry, LexicalScope } from '@/stillflow-new-compiler/vm-abstracts/vm.target'
 import type { types } from '@babel/core'
 
 export type NodeId = number & { readonly __brand: 'NodeId' }
@@ -293,37 +294,43 @@ export type DesugaringNode =
 export interface CompilationTables {
   readonly ids: NodeIdGenerator
   readonly components: Map<string, HIRNode>
+  readonly helpers: Map<string, HelperEntry>
   readonly desugared_components: Map<string, DesugaringNode>
   readonly scopes: Map<NodeId, SemanticScope>
   readonly semantics: Map<NodeId, Semantics>
   readonly verdicts: Map<NodeId, NodeVerdict>
   readonly bitmask_trie: BitmaskTrie
+  readonly lexical_scope: LexicalScope | null
+  readonly component_scopes: Map<string, LexicalScope>
+  readonly component_defs: Map<string, ComponentEntry>
+  readonly scope_keys: Map<LexicalScope, string>
 }
 
-export interface Phase01Context extends Pick<CompilationTables, 'ids' | 'components'> {
+export interface Phase01Context extends Pick<CompilationTables, 'ids' | 'component_defs' | 'component_scopes' | 'scope_keys' | 'lexical_scope' | 'helpers' | 'components'> {
   visit_single(node: types.Node, context: Phase01Context): HIRNode | HIRNode[]
   visit_many(node: types.Node[], context: Phase01Context): HIRNode[]
 }
 
-export interface Phase0200Context extends Pick<CompilationTables, 'ids' | 'scopes' | 'components' | 'semantics'> {
+export interface Phase0200Context extends Pick<CompilationTables, 'ids' | 'component_defs' | 'component_scopes' | 'scope_keys' | 'scopes' | 'lexical_scope' | 'helpers' | 'components' | 'semantics'> {
   readonly scope: SemanticScope
+  readonly active_lexical_scope: LexicalScope
 
   visit_single(node: HIRNode, context: Phase0200Context): HIRNode
   visit_many(node: readonly HIRNode[], context: Phase0200Context): HIRNode[]
 }
 
-export interface Phase0201Context extends Pick<CompilationTables, 'ids' | 'scopes' | 'bitmask_trie' | 'components' | 'semantics' | 'verdicts'> {
+export interface Phase0201Context extends Pick<CompilationTables, 'ids' | 'component_defs' | 'component_scopes' | 'scope_keys' | 'scopes' | 'bitmask_trie' | 'lexical_scope' | 'helpers' | 'components' | 'semantics' | 'verdicts'> {
   readonly call_graph: CallGraphAnalysis
   readonly dependency_graph: DependencyAnalysis
   readonly blueprints: ReadonlyMap<string, ComponentBlueprint>
 }
 
-export interface Phase03Context extends Pick<CompilationTables, 'ids' | 'scopes' | 'bitmask_trie' | 'desugared_components' | 'components' | 'semantics' | 'verdicts'> {
+export interface Phase03Context extends Pick<CompilationTables, 'ids' | 'component_defs' | 'component_scopes' | 'scope_keys' | 'scopes' | 'bitmask_trie' | 'desugared_components' | 'lexical_scope' | 'helpers' | 'components' | 'semantics' | 'verdicts'> {
   visit_single(node: HIRNode, context: Phase03Context): DesugaringNode
   visit_many(node: readonly HIRNode[], context: Phase03Context): DesugaringNode[]
 }
 
-export interface Phase0301Context extends Pick<CompilationTables, 'ids' | 'scopes' | 'bitmask_trie' | 'desugared_components' | 'components' | 'semantics' | 'verdicts'> {
+export interface Phase0301Context extends Pick<CompilationTables, 'ids' | 'component_defs' | 'component_scopes' | 'scope_keys' | 'scopes' | 'bitmask_trie' | 'desugared_components' | 'lexical_scope' | 'helpers' | 'components' | 'semantics' | 'verdicts'> {
   readonly substitutions: Map<string, HIRNode>
 
   desugar_single(node: HIRNode): DesugaringNode

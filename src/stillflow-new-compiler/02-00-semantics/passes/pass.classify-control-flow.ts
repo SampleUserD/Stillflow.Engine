@@ -1,5 +1,6 @@
 import { HIRNode, Phase0200Context, Step, pipe, guard, choice, ElementNode, NodeId, Attribute, RawExpressionNode } from "@/stillflow-new-compiler/00-00-shared"
 import { is_attribute_dynamic, is_attribute_static } from "@/stillflow-new-compiler/01-00-conversion"
+import { LexicalScope } from "@/stillflow-new-compiler/vm-abstracts/vm.target"
 
 const get_attribute_value = (attribute: Attribute): HIRNode => {
   return attribute.kind === 'named' ? attribute.value : null
@@ -22,6 +23,17 @@ export const is_branch_head = (node: ElementNode): node is ElementNode => node.t
 export const is_branch_tail = (node: ElementNode): node is ElementNode => node.tag === 'elif' || node.tag === 'else'
 export const is_let = (node: ElementNode): node is ElementNode => node.tag === 'let'
 export const is_component_call = (node: ElementNode): node is ElementNode => /^[A-Z]/.test(node.tag)
+
+function resolve_component_name(tag: string, scope: LexicalScope | null, scope_keys: ReadonlyMap<LexicalScope, string>): string {
+  for (let current = scope; current; current = current.parent) {
+    if (current.components.has(tag)) {
+      const prefix = scope_keys.get(current)
+      return prefix ? `${prefix}$${tag}` : tag
+    }
+  }
+
+  return tag
+}
 
 const classify_leaf: Step<HIRNode, HIRNode, Phase0200Context> = (node, context) => {
   if (node.kind === 'expression' || node.kind === 'text') {
@@ -114,15 +126,17 @@ const classify_component_call: Step<HIRNode, HIRNode, Phase0200Context> = pipe(
         }
       })
 
+      const resolved_name = resolve_component_name(node.tag, context.active_lexical_scope, context.scope_keys)
+
       context.semantics.set(node.id, {
         kind: 'component-call',
-        name: node.tag,
+        name: resolved_name,
         attributes: node.attributes
       })
 
       context.visit_many(node.children, {
         ...context,
-        scope: context.scope.enter_component(node.tag, node.attributes.map(attribute => attribute.name))
+        scope: context.scope.enter_component(resolved_name, node.attributes.map(attribute => attribute.name))
       })
 
       return node

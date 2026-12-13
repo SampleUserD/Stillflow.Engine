@@ -11,12 +11,16 @@ import { generate_dom_code } from "@/stillflow-new-compiler/05-00-codegen"
 import { inline_components } from '@/stillflow-new-compiler/03-01-inlining'
 
 export const new_target_dom: Target = {
-  main(node, components) {
+  main(node, environment) {
     const ids = new NodeIdGenerator()
 
     const entry_name = 'root'
 
-    const { node: converted, context: base } = convert(node, ids, components)
+    const { node: converted, context: base } = convert(node, ids, {
+      helpers: environment.helpers,
+      lexical_scope: environment.scope
+    })
+
     const semanticed = process_semantics(base, converted as HIRNode, SemanticScope.root().enter_component(entry_name, []))
 
     semanticed.components.set(entry_name, converted as HIRNode)
@@ -24,10 +28,12 @@ export const new_target_dom: Target = {
     for (const [name, comp_hir] of base.components) {
       semanticed.components.set(name, comp_hir)
 
-      const params = components.get(name)?.parameters || { ids: [], defaults: {} }
+      const comp_def = base.component_defs.get(name) ?? environment.components.get(name)
+      const params = comp_def?.parameters || { ids: [], defaults: {} }
 
       semanticed.visit_single(comp_hir, {
         ...semanticed,
+        active_lexical_scope: base.component_scopes.get(name) ?? semanticed.active_lexical_scope,
         scope: SemanticScope.root().enter_component(name, params.ids),
       })
     }

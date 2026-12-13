@@ -1,4 +1,4 @@
-import { types } from '@babel/core'
+import { traverse, types } from '@babel/core'
 
 import {
   DesugaringNode,
@@ -21,6 +21,7 @@ import {
   iterate,
   Phase03Context
 } from '@/stillflow-new-compiler/00-00-shared'
+import { HelperEntry, LexicalScope } from '@/stillflow-new-compiler/vm-abstracts/vm.target'
 
 const is_static_text = (node: DesugaringNode): node is StaticText => node.kind === 'static-text'
 const is_dynamic_text = (node: DesugaringNode): node is DynamicText => node.kind === 'dynamic-text'
@@ -32,88 +33,112 @@ const is_branch_block = (node: DesugaringNode): node is BranchBlock => node.kind
 const is_local_scope = (node: DesugaringNode): node is LocalScope => node.kind === 'local-scope'
 const is_subroutine_call = (node: DesugaringNode): node is SubroutineCall => node.kind === 'subroutine-call'
 
-export function substitute_babel_expression(expression: types.Expression, substitutions: ReadonlyMap<string, HIRNode>): types.Expression {
-  if (substitutions.size === 0) {
-    return expression
+export function substitute_babel_expression(expression: types.Expression, substitutions: ReadonlyMap<string, HIRNode>, { scope, seen }: { scope: LexicalScope | null, seen: ReadonlySet<types.Node> } = { scope: null, seen: new Set() }): types.Expression {
+  const resolve_id = (id: types.Identifier): types.Expression => {
+    const local = substitutions.get(id.name)
+
+    if (local?.kind === 'expression') {
+      return types.cloneNode(local.expression, true)
+    }
+
+    if (local?.kind === 'text') {
+      return types.stringLiteral(local.text)
+    }
+
+    const helper = lookup_helper(id.name, scope)
+
+    if (helper && !seen.has(helper.node)) {
+      return expand_helper(helper, seen)
+    }
+
+    return id
   }
 
   if (types.isIdentifier(expression)) {
-    const bound = substitutions.get(expression.name)
-
-    if (bound !== undefined) {
-      if (bound.kind === 'expression') {
-        return bound.expression
-      }
-
-      if (bound.kind === 'text') {
-        return types.stringLiteral(bound.text)
-      }
-    }
-
-    return expression
+    return resolve_id(expression)
   }
 
-  const visit_node = <T extends types.Node>(node: T): T => {
-    if (types.isIdentifier(node)) {
-      const bound = substitutions.get(node.name)
+  const cloned = types.cloneNode(expression, true)
+  const replacements: Array<() => void> = []
 
-      if (bound !== undefined) {
-        if (bound.kind === 'expression') {
-          return types.cloneNode(bound.expression, true) as unknown as T
-        }
+  traverse.cheap(cloned, node => {
+    for (const key of types.VISITOR_KEYS[node.type] || []) {
+      const skip =
+        ((types.isMemberExpression(node) || types.isOptionalMemberExpression(node)) && key === 'property' && !(node as types.MemberExpression).computed ||
+          (types.isObjectProperty(node) && key === 'key')) ||
+        (types.isFunction(node) && (key === 'id' || key === 'params'))
 
-        if (bound.kind === 'text') {
-          return types.stringLiteral(bound.text) as unknown as T
-        }
-      }
-
-      return node
-    }
-
-    const keys = types.VISITOR_KEYS[node.type]
-
-    if (!keys) {
-      return node
-    }
-
-    for (const key of keys) {
-      if (
-        (types.isMemberExpression(node) && key === 'property' && !node.computed) ||
-        (types.isOptionalMemberExpression(node) && key === 'property' && !node.computed) ||
-        (types.isObjectProperty(node) && key === 'key' && !node.computed)
-      ) {
+      if (skip) {
         continue
       }
 
-      const value = (node as unknown as Record<string, unknown>)[key]
-      if (Array.isArray(value)) {
-        for (let i = 0; i < value.length; i++) {
-          const item = value[i]
+      const value = (node as any)[key]
 
-          if (item && typeof item === 'object' && 'type' in item) {
-            value[i] = visit_node(item as types.Node)
+      if (Array.isArray(value)) {
+        value.forEach((element, index) => {
+          if (element && types.isIdentifier(element)) {
+            const resolved_id = resolve_id(element)
+
+            replacements.push(() => value[index] = resolved_id)
           }
-        }
-      } else if (value && typeof value === 'object' && 'type' in value) {
-        (node as unknown as Record<string, unknown>)[key] = visit_node(value as types.Node)
+        })
+      } else if (value && types.isIdentifier(value)) {
+        replacements.push(() => (node as any)[key] = resolve_id(value))
       }
     }
+  })
 
-    return node
+  for (const apply of replacements) {
+    apply()
   }
 
-  return visit_node(types.cloneNode(expression, true))
+  return cloned
+}
+
+function lookup_helper(name: string, scope: LexicalScope | null): HelperEntry | undefined {
+  for (let current = scope; current; current = current.parent) {
+    const found = current.helpers.get(name)
+
+    if (found !== undefined) {
+      return found
+    }
+  }
+}
+
+function expand_helper(entry: HelperEntry, seen: ReadonlySet<types.Node>): types.Expression {
+  const next_seen = new Set(seen).add(entry.node)
+  const cloned_node = types.cloneNode(entry.node, true) as types.FunctionExpression | types.ArrowFunctionExpression
+  const resolve_inner = (expression: types.Expression): types.Expression =>
+    substitute_babel_expression(expression, new Map(), { scope: entry.lexical_scope, seen: next_seen })
+
+  if (types.isBlockStatement(cloned_node.body)) {
+    for (const statement of cloned_node.body.body) {
+      for (const key of types.VISITOR_KEYS[statement.type] || []) {
+        const value = (statement as any)[key]
+
+        if (value && typeof value === 'object' && 'type' in value && types.isExpression(value)) {
+          (statement as any)[key] = resolve_inner(value)
+        }
+      }
+    }
+  } else {
+    cloned_node.body = resolve_inner(cloned_node.body)
+  }
+
+  return cloned_node
 }
 
 function resolve_expression_node(node: RawExpressionNode, context: Phase0301Context): RawExpressionNode {
-  if (context.substitutions.size === 0) {
+  if (!context.substitutions.size && !context.lexical_scope) {
     return node
   }
+
+  const opts = { scope: context.lexical_scope, seen: new Set<types.Node>() }
 
   return {
     id: context.ids.next(),
     kind: 'expression',
-    expression: substitute_babel_expression(node.expression, context.substitutions)
+    expression: substitute_babel_expression(node.expression, context.substitutions, opts)
   }
 }
 
@@ -318,8 +343,10 @@ const inline_subroutine_call: Step<DesugaringNode, DesugaringNode, Phase0301Cont
       next_substitutions.set(prop_name, prop_value)
     }
 
+    const component = context.lexical_scope.components.get(node.target)
     const inline_context: Phase0301Context = {
       ...context,
+      lexical_scope: component?.lexical_scope || context.lexical_scope,
       substitutions: next_substitutions
     }
 

@@ -6,6 +6,7 @@ export function process_semantics(previous_context: Phase01Context, root: HIRNod
   const context: Phase0200Context = {
     ...previous_context,
     scope,
+    active_lexical_scope: previous_context.lexical_scope,
     scopes: new Map(),
     semantics: new Map(),
     visit_single: classify,

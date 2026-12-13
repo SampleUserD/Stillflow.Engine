@@ -1,10 +1,10 @@
 import { Options } from "@/stillflow-new-compiler/vm-abstracts"
 import { CORE_TARGET_ID } from "@/stillflow-new-compiler/vm-abstracts/vm.instruction"
 import { NodePath, PluginObject, types } from "@babel/core"
-import { collect_components } from "./collect-components"
 import { extract_imports_from_body } from "@/stillflow-plugins/plugin.module.collect-imports"
 
 import collect_transitive_components_factory from "@/stillflow-plugins/plugin.module.collect-transitive"
+import { collect_file_components } from "@/stillflow-plugins/plugin.module.collect-components"
 
 export default function StillflowTargets({ babel, node_module, path, fs, parser }, options: Options) {
   const { types } = babel
@@ -18,9 +18,9 @@ export default function StillflowTargets({ babel, node_module, path, fs, parser 
       visitor: {
         Program: {
           enter(program_path, state) {
-            const components = collect_components(program_path, state)
+            const components = collect_file_components(types.file(program_path.node), state.filename || 'unknown')
 
-            collect_transitive_components(extract_imports_from_body(program_path.node.body), components, state.filename || 'unknown')
+            collect_transitive_components(extract_imports_from_body(program_path.node.body), components.locals, state.filename || 'unknown')
 
             const jsx_elements: NodePath<types.JSXElement>[] = []
 
@@ -51,7 +51,12 @@ export default function StillflowTargets({ babel, node_module, path, fs, parser 
             for (const jsx_path of jsx_elements.reverse()) {
               try {
                 const call_path = jsx_path.parentPath
-                const program = options.targets[CORE_TARGET_ID].main(jsx_path.node, components, uid++)
+                const program = options.targets[CORE_TARGET_ID].main(jsx_path.node, {
+                  scope: components.root_scope,
+                  helpers: components.local_helpers,
+                  components: components.locals,
+                  uid: uid++
+                })
 
                 if (!types.isCallExpression(call_path.node)) {
                   continue

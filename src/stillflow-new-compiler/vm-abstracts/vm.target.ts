@@ -1,15 +1,32 @@
 import type { Scope, types } from "@babel/core"
 
-export type Component = {
+interface Entry<K extends string> {
+  kind: K,
   node: types.Node,
   parameters: {
     ids: string[],
     defaults: Record<string, string>
   },
-  body: types.JSXElement | types.JSXFragment,
   filename: string,
-  scope: Scope
+  scope: Scope | null
+  lexical_scope: LexicalScope
 }
+
+export interface HelperEntry extends Entry<'function'> {
+  body: types.Node
+}
+
+export interface ComponentEntry extends Entry<'component'> {
+  body: types.JSXElement | types.JSXFragment
+}
+
+export interface LexicalScope {
+  readonly parent: LexicalScope | null
+  readonly helpers: Map<string, HelperEntry>
+  readonly components: Map<string, ComponentEntry>
+}
+
+export type Component = HelperEntry | ComponentEntry
 
 export type Import = {
   source: string,
@@ -23,5 +40,5 @@ export interface VMChunk {
 }
 
 export interface VMTarget {
-  main(descriptor: types.JSXElement, components: Map<string, Component>, uid: number): VMChunk
+  main(descriptor: types.JSXElement, environment: { scope: LexicalScope, components: Map<string, ComponentEntry>, helpers: Map<string, HelperEntry>, uid: number }): VMChunk
 }

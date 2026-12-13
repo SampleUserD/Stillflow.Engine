@@ -22,27 +22,41 @@ function compile_jsx_e2e(entry_name: string, components_jsx: Record<string, { pa
   }
 
   const entry_def = raw_components.get(entry_name)!
-  const hir_root = convert(entry_def.body, ids, raw_components).node as HIRNode
-  const p1 = { ids, components: new Map(), visit_single: null as any, visit_many: null as any }
+  const hir_root = convert(entry_def.body, ids, {
+    helpers: new Map(),
+    lexical_scope: {
+      parent: null,
+      helpers: new Map(),
+      components: new Map()
+    }
+  })
+  const p1 = hir_root.context
 
   // 02-00 -> 02-01
-  p1.components.set(entry_name, hir_root)
+  p1.components.set(entry_name, hir_root.node as HIRNode)
 
   for (const [name, def] of raw_components) {
     if (name !== entry_name) {
-      const component = convert(def.body, ids, raw_components)
+      const component = convert(def.body, ids, {
+        helpers: new Map(),
+        lexical_scope: {
+          parent: null,
+          components: new Map(),
+          helpers: new Map()
+        }
+      })
 
       p1.components.set(name, component.node as HIRNode)
     }
   }
 
-  const p20 = process_semantics(p1, hir_root, SemanticScope.root().enter_component(entry_name, entry_def.params))
+  const p20 = process_semantics(p1, hir_root.node as HIRNode, SemanticScope.root().enter_component(entry_name, entry_def.params))
 
   const p21 = analyze(p20, entry_name)
 
   // 03-00 -> 03-01 -> 04-00 -> 05-00
   const desugar_single = (node: any) => desugar(p21, node).node
-  const desugared_root = desugar(p21, hir_root)
+  const desugared_root = desugar(p21, hir_root.node as HIRNode)
   const inlined_root = inline_components(desugared_root.node, desugared_root.context, desugar_single)
   const program = lower_to_program(inlined_root, { ...desugared_root.context, desugar_single })
 
