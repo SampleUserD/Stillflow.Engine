@@ -10,6 +10,14 @@ const { $ } = runtime
 const fs = new FileSystemController()
 
 function App() {
+  function on_input(event: Event) {
+    event.stopPropagation()
+
+    const target = event.target as HTMLInputElement
+
+    fs.update_file_content(target.value)
+  }
+
   return (
     <div class="explorer">
       <nav style="margin-bottom: 1rem; display: flex; justify-content: space-between; align-items: center;">
@@ -48,10 +56,7 @@ function App() {
             <textarea
               class="editor-area"
               value={fs.active_node?.content || ""}
-              oninput={(e) => {
-                e.stopPropagation()
-                fs.update_file_content(e.target.value)
-              }}
+              oninput={(event: Event) => on_input(event)}
               placeholder="Write code or notes here..."
             />
           </if>

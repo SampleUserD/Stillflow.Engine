@@ -108,21 +108,48 @@ function lookup_helper(name: string, scope: LexicalScope | null): HelperEntry | 
 function expand_helper(entry: HelperEntry, seen: ReadonlySet<types.Node>): types.Expression {
   const next_seen = new Set(seen).add(entry.node)
   const cloned_node = types.cloneNode(entry.node, true) as types.FunctionExpression | types.ArrowFunctionExpression
-  const resolve_inner = (expression: types.Expression): types.Expression =>
-    substitute_babel_expression(expression, new Map(), { scope: entry.lexical_scope, seen: next_seen })
+  const opts = { scope: entry.lexical_scope, seen: next_seen }
 
   if (types.isBlockStatement(cloned_node.body)) {
-    for (const statement of cloned_node.body.body) {
-      for (const key of types.VISITOR_KEYS[statement.type] || []) {
-        const value = (statement as any)[key]
+    const replacements: Array<() => void> = []
 
-        if (value && typeof value === 'object' && 'type' in value && types.isExpression(value)) {
-          (statement as any)[key] = resolve_inner(value)
+    traverse.cheap(cloned_node.body, node => {
+      for (const key of types.VISITOR_KEYS[node.type] || []) {
+        const value = (node as any)[key]
+        const skip =
+          ((types.isMemberExpression(node) || types.isOptionalMemberExpression(node)) && key === 'property' && !(node as types.MemberExpression).computed) ||
+          (types.isObjectProperty(node) && key === 'key') ||
+          (types.isFunction(node) && (key === 'id' || key === 'params'))
+
+        if (skip) {
+          continue
+        }
+
+        if (Array.isArray(value)) {
+          value.forEach((element, idx) => {
+            if (element && types.isExpression(element)) {
+              const resolved = substitute_babel_expression(element, new Map(), opts)
+
+              if (resolved !== element) {
+                replacements.push(() => { value[idx] = resolved })
+              }
+            }
+          })
+        } else if (value && types.isExpression(value)) {
+          const resolved = substitute_babel_expression(value, new Map(), opts)
+
+          if (resolved !== value) {
+            replacements.push(() => { (node as any)[key] = resolved })
+          }
         }
       }
+    })
+
+    for (const apply of replacements) {
+      apply()
     }
   } else {
-    cloned_node.body = resolve_inner(cloned_node.body)
+    cloned_node.body = substitute_babel_expression(cloned_node.body, new Map(), opts)
   }
 
   return cloned_node
@@ -343,10 +370,9 @@ const inline_subroutine_call: Step<DesugaringNode, DesugaringNode, Phase0301Cont
       next_substitutions.set(prop_name, prop_value)
     }
 
-    const component = context.lexical_scope.components.get(node.target)
     const inline_context: Phase0301Context = {
       ...context,
-      lexical_scope: component?.lexical_scope || context.lexical_scope,
+      lexical_scope: context.component_scopes.get(node.target) || context.lexical_scope,
       substitutions: next_substitutions
     }
 
@@ -393,7 +419,12 @@ export function inline_components(root: DesugaringNode, base: Phase03Context, de
   }
 
   for (const [name, definition] of [...base.desugared_components]) {
-    base.desugared_components.set(name, inline_single(definition, context)!)
+    const component_context: Phase0301Context = {
+      ...context,
+      lexical_scope: context.component_scopes.get(name) ?? context.lexical_scope,
+    }
+
+    base.desugared_components.set(name, inline_single(definition, component_context)!)
   }
 
   return inline_single(root as DesugaringNode, context)!

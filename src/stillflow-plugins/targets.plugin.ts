@@ -20,7 +20,7 @@ export default function StillflowTargets({ babel, node_module, path, fs, parser 
           enter(program_path, state) {
             const components = collect_file_components(types.file(program_path.node), state.filename || 'unknown')
 
-            collect_transitive_components(extract_imports_from_body(program_path.node.body), components.locals, state.filename || 'unknown')
+            collect_transitive_components(extract_imports_from_body(program_path.node.body), components.locals, components.local_helpers, state.filename || 'unknown')
 
             const jsx_elements: NodePath<types.JSXElement>[] = []
 

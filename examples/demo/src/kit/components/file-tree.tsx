@@ -6,18 +6,33 @@ const { $it, $index } = runtime
 export function FileTreeBranch(node: FsNode, depth: number, fs: FileSystemController) {
   let indent = 0, hasChildren = false, isFolder = false
 
+  function on_tree_node_click(event: Event, node: FsNode, fs: FileSystemController) {
+    event.stopPropagation()
+    fs.open_folder(node)
+  }
+
+  function on_tree_caret_click(event: Event, node: FsNode, fs: FileSystemController) {
+    event.stopPropagation()
+    fs.toggle_folder(node)
+  }
+
+  function on_keydown(event: KeyboardEvent, fs: FileSystemController) {
+    const input = event.target as HTMLInputElement
+
+    if (event.key === "Enter") {
+      fs.commit_create(input.value)
+      input.value = String()
+    } else if (event.key === "Escape") {
+      fs.cancel_create()
+    }
+  }
+
   return (
     <let indent={depth * 14} hasChildren={node.children.size > 0} isFolder={node.type === "folder"}>
-      <li class="tree-node" onclick={event => {
-        event.stopPropagation()
-        fs.open_folder(node)
-      }}>
+      <li class="tree-node" onclick={(event: Event) => on_tree_node_click(event, node, fs)}>
         <div class="tree-row" style={`padding-left: ${indent}px`}>
           <if condition={isFolder}>
-            <span class="tree-caret" onclick={(event) => {
-              event.stopPropagation()
-              fs.toggle_folder(node)
-            }}>
+            <span class="tree-caret" onclick={(event: Event) => on_tree_caret_click(event, node, fs)}>
               {node.expanded ? "▾ " : "▸ "}
             </span>
           </if>
@@ -34,15 +49,7 @@ export function FileTreeBranch(node: FsNode, depth: number, fs: FileSystemContro
               class="inline-input"
               placeholder={fs.creating_type === "folder" ? "folder-name..." : "file.tsx..."}
               onblur={() => fs.cancel_create()}
-              onkeydown={(e) => {
-                const input = e.target
-                if (e.key === "Enter") {
-                  fs.commit_create(input.value)
-                  input.value = String()
-                } else if (e.key === "Escape") {
-                  fs.cancel_create()
-                }
-              }}
+              onkeydown={(event: KeyboardEvent) => on_keydown(event, fs)}
             />
           </div>
         </if>
