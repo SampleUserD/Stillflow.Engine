@@ -22,6 +22,7 @@ export const is_loop = (node: ElementNode): node is ElementNode => node.tag === 
 export const is_branch_head = (node: ElementNode): node is ElementNode => node.tag === 'if'
 export const is_branch_tail = (node: ElementNode): node is ElementNode => node.tag === 'elif' || node.tag === 'else'
 export const is_let = (node: ElementNode): node is ElementNode => node.tag === 'let'
+export const is_mount_call = (node: ElementNode): node is ElementNode => node.tag === 'mount'
 export const is_component_call = (node: ElementNode): node is ElementNode => /^[A-Z]/.test(node.tag)
 
 function resolve_component_name(tag: string, scope: LexicalScope | null, scope_keys: ReadonlyMap<LexicalScope, string>): string {
@@ -113,6 +114,37 @@ const classify_let: Step<HIRNode, HIRNode, Phase0200Context> = pipe(
   )
 )
 
+const classify_mount_call: Step<HIRNode, HIRNode, Phase0200Context> = pipe(
+  guard(is_element),
+  pipe(
+    guard(is_mount_call),
+    (node, context) => {
+      context.scopes.set(node.id, context.scope)
+
+      const it_attribute = node.attributes.find(attribute => attribute.name === 'it')
+
+      if (it_attribute === undefined) {
+        return null
+      }
+
+      if (it_attribute.kind === 'boolean') {
+        return null
+      }
+
+      if (it_attribute.value.kind !== 'expression') {
+        return null
+      }
+
+      context.semantics.set(node.id, {
+        kind: 'mount-call',
+        value: it_attribute.value
+      })
+
+      return node
+    }
+  )
+)
+
 const classify_component_call: Step<HIRNode, HIRNode, Phase0200Context> = pipe(
   guard(is_element),
   pipe(
@@ -173,8 +205,11 @@ export const classify = choice(
     choice(
       classify_component_call,
       choice(
-        classify_native_element,
-        classify_leaf
+        classify_mount_call,
+        choice(
+          classify_native_element,
+          classify_leaf
+        )
       )
     )
   )

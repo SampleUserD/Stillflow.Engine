@@ -19,7 +19,8 @@ import {
   guard,
   choice,
   iterate,
-  Phase03Context
+  Phase03Context,
+  MountCall
 } from '@/stillflow-new-compiler/00-00-shared'
 import { HelperEntry, LexicalScope } from '@/stillflow-new-compiler/vm-abstracts/vm.target'
 
@@ -32,6 +33,7 @@ const is_aos_loop = (node: DesugaringNode): node is AoSLoop => node.kind === 'ao
 const is_branch_block = (node: DesugaringNode): node is BranchBlock => node.kind === 'branch-block'
 const is_local_scope = (node: DesugaringNode): node is LocalScope => node.kind === 'local-scope'
 const is_subroutine_call = (node: DesugaringNode): node is SubroutineCall => node.kind === 'subroutine-call'
+const is_mount_call = (node: DesugaringNode): node is MountCall => node.kind === 'mount-call'
 
 export function substitute_babel_expression(expression: types.Expression, substitutions: ReadonlyMap<string, HIRNode>, { scope, seen }: { scope: LexicalScope | null, seen: ReadonlySet<types.Node> } = { scope: null, seen: new Set() }): types.Expression {
   const resolve_id = (id: types.Identifier): types.Expression => {
@@ -380,6 +382,15 @@ const inline_subroutine_call: Step<DesugaringNode, DesugaringNode, Phase0301Cont
   }
 )
 
+const inline_mount_call: Step<DesugaringNode, MountCall, Phase0301Context> = pipe(
+  guard(is_mount_call),
+  (node, context): MountCall => ({
+    id: context.substitutions.size > 0 ? context.ids.next() : node.id,
+    kind: 'mount-call',
+    value: resolve_expression_node(node.value, context),
+  })
+)
+
 const inline_single: Step<DesugaringNode, DesugaringNode, Phase0301Context> = choice(
   inline_static_text,
   choice(
@@ -396,7 +407,10 @@ const inline_single: Step<DesugaringNode, DesugaringNode, Phase0301Context> = ch
               inline_branch_block,
               choice(
                 inline_local_scope,
-                inline_subroutine_call
+                choice(
+                  inline_mount_call,
+                  inline_subroutine_call
+                )
               )
             )
           )

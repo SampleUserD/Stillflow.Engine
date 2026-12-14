@@ -64,7 +64,7 @@ export default function StillflowTargets({ babel, node_module, path, fs, parser 
 
                 const functional_module = types.functionExpression(
                   null,
-                  [types.identifier('$parent')],
+                  [types.identifier('$parent'), types.assignmentPattern(types.identifier('$before'), types.nullLiteral())],
                   types.blockStatement(program.body)
                 )
 

@@ -12,6 +12,7 @@ import type {
   MountOp,
   PatchOp,
   RegId,
+  UnmountOp,
 } from '@/stillflow-new-compiler/00-00-shared/types'
 import { SoAColumnMeta, SoAListEventMeta } from '@/stillflow-new-compiler/04-00-lowering'
 
@@ -110,7 +111,7 @@ const mount_texts_and_anchor: Step<MountOp, string[], CodegenStepCtx> = (op, ctx
     case 'SET_DYN_ATTR':
       return [emit_prop_assign(reg(op.target), op.name, ctx.expr(op.expr_id))]
     case 'INSERT_ROOT':
-      return [`${ctx.indent}${ctx.sp.parent_id === null ? `$parent.appendChild(${reg(op.instruction_register)})` : `$parent.insertBefore(${reg(op.instruction_register)}, $before)`};`]
+      return [`${ctx.indent}$parent.insertBefore(${reg(op.instruction_register)}, $before);`]
     case 'SET_TEXT':
     case 'PATCH_TEXT':
       return [`${ctx.indent}${reg(op.target)}.data = ${ctx.expr(op.expr_id)};`]
@@ -151,8 +152,35 @@ const mount_control_flow: Step<MountOp, string[], CodegenStepCtx> = (op, ctx) =>
     return [`${ctx.indent}const ${reg(op.dst)} = ${sp_fn(ctx.uid, op.program_id)}($parent, ${before_arg}, ${ctx.expr(op.props_expr_id)});`]
   }
 
+  if (op.op === 'MOUNT_CALL') {
+    const slot_var = reg(op.slot)
+    const fn_var = `${slot_var}_fn`
+    const anchor_var = reg(op.anchor)
+
+    return [
+      `${ctx.indent}let ${fn_var} = ${ctx.expr(op.factory_expr_id)};`,
+      `${ctx.indent}let ${slot_var} = ${fn_var} ? ${fn_var}(${anchor_var}.parentNode, ${anchor_var}) : null;`,
+    ]
+  }
+
   return null
 }
+
+const emit_unmount_step: Step<UnmountOp, string[], CodegenStepCtx> = (op, ctx) => {
+  switch (op.op) {
+    case 'REMOVE_NODE':
+      return [`${ctx.indent}${reg(op.target)}.remove();`]
+    case 'UNMOUNT_CALL':
+    case 'UNMOUNT_SUB':
+      return [`${ctx.indent}${reg(op.slot)}?.unmount?.();`]
+    case 'CLEAR_FLOW':
+    // return [`${ctx.indent}${ctx.helper('__unmount_flow')}(${reg(op.anchor)});`]
+    default:
+      return null
+  }
+}
+
+const emit_unmount_list = iterate(emit_unmount_step)
 
 const emit_mount_step: Step<MountOp, string[], CodegenStepCtx> = choice(
   mount_clone,
@@ -194,6 +222,21 @@ const patch_leaf: Step<PatchOp, string[], CodegenStepCtx> = (op, ctx) => {
     }
     case 'PATCH_COMPONENT': {
       return [`${ctx.indent}${reg(op.instruction_register)}(_dirty, ${ctx.expr(op.props_expr_id)});`]
+    }
+    case 'PATCH_MOUNT': {
+      const slot_var = reg(op.slot)
+      const fn_var = `${slot_var}_fn`
+      const next_var = `${slot_var}_next`
+      const anchor_var = reg(op.anchor)
+
+      return [
+        `${ctx.indent}const ${next_var} = ${ctx.expr(op.factory_expr_id)};`,
+        `${ctx.indent}if (${next_var} !== ${fn_var}) {`,
+        `${ctx.indent}  ${slot_var}?.unmount?.();`,
+        `${ctx.indent}  ${fn_var} = ${next_var};`,
+        `${ctx.indent}  ${slot_var} = ${next_var} ? ${next_var}(${anchor_var}.parentNode, ${anchor_var}) : null;`,
+        `${ctx.indent}}`,
+      ]
     }
     default:
       return null
@@ -355,24 +398,38 @@ function emit_subprogram_fn(sp: SubProgram, ctx: Omit<CodegenStepCtx, 'sp'>, is_
   const patch_indent = inner_indent + '  '
   const patch_lines = emit_patch_ops(sp.patch, { ...step_ctx, indent: patch_indent })
 
-  if (params_list.length > 0) {
-    const next_params = params_list.map((p) => `__next_${p} = ${p}`).join(', ')
+  const next_params = params_list.map((p) => `__next_${p} = ${p}`).join(', ')
+  const unmount_lines = emit_unmount_list(sp.unmount ?? [], { ...step_ctx, indent: patch_indent }) ?? []
+  const has_params = params_list.length > 0
+  const fn_sig = has_params ? `(_dirty = -1, ${next_params}) => {` : `(_dirty = -1) => {`
 
-    lines.push(`${inner_indent}return (_dirty = -1, ${next_params}) => {`)
-
-    for (const p of params_list) {
-      lines.push(`${patch_indent}${p} = __next_${p};`)
+  const emit_update_body = () => {
+    if (has_params) {
+      for (const p of params_list) {
+        lines.push(`${patch_indent}${p} = __next_${p};`)
+      }
     }
+
+    for (const loc of sp.locals) {
+      lines.push(`${patch_indent}if (_dirty & ${loc.mask}) ${loc.name} = ${ctx.expr(loc.expr_id)};`)
+    }
+
+    lines.push(...patch_lines)
+  }
+
+  if (unmount_lines.length > 0) {
+    lines.push(`${inner_indent}const _update = ${fn_sig}`)
+    emit_update_body()
+    lines.push(`${inner_indent}};`)
+    lines.push(`${inner_indent}_update.unmount = () => {`)
+    lines.push(...unmount_lines)
+    lines.push(`${inner_indent}};`)
+    lines.push(`${inner_indent}return _update;`)
   } else {
-    lines.push(`${inner_indent}return (_dirty = -1) => {`)
+    lines.push(`${inner_indent}return ${fn_sig}`)
+    emit_update_body()
+    lines.push(`${inner_indent}};`)
   }
-
-  for (const loc of sp.locals) {
-    lines.push(`${patch_indent}if (_dirty & ${loc.mask}) ${loc.name} = ${ctx.expr(loc.expr_id)};`)
-  }
-
-  lines.push(...patch_lines)
-  lines.push(`${inner_indent}};`)
 
   if (!is_entry) {
     lines.push(`${ctx.indent}};`)

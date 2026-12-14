@@ -31,6 +31,7 @@ export interface SubProgram {
   readonly locals: SubProgramLocal[]
   readonly mount: readonly MountOp[]
   readonly patch: readonly PatchOp[]
+  readonly unmount: readonly UnmountOp[]
   readonly field_masks?: Readonly<Record<string, number>>
   readonly soa_meta?: Record<string, any>
 }
@@ -40,6 +41,12 @@ export interface SubProgramLocal {
   readonly expr_id: number;
   readonly mask: number
 }
+
+export type UnmountOp =
+  | { readonly op: 'REMOVE_NODE'; readonly target: RegId }
+  | { readonly op: 'UNMOUNT_CALL'; readonly slot: RegId }
+  | { readonly op: 'UNMOUNT_SUB'; readonly slot: RegId }
+  | { readonly op: 'CLEAR_FLOW'; readonly mode: 'exclusive' | 'anchored'; readonly anchor: RegId }
 
 export type MountOp =
   | { readonly op: 'CREATE_EL', readonly dst: RegId, readonly tag: string }
@@ -54,6 +61,7 @@ export type MountOp =
   | { readonly op: 'SET_TEXT'; readonly target: RegId; readonly expr_id: ExprId }
   | { readonly op: 'SET_SPREAD'; readonly target: RegId; readonly expr_id: ExprId }
   | { readonly op: 'CLONE_TEMPLATE', readonly destination: RegId, readonly template_id: number }
+  | { readonly op: 'MOUNT_CALL', readonly slot: RegId, readonly anchor: RegId, readonly factory_expr_id: ExprId }
   | {
     readonly op: 'BIND_EVENT',
     readonly target: RegId,
@@ -89,7 +97,7 @@ export type PatchOp =
   | { readonly op: 'PATCH_TEXT', readonly target: RegId, readonly expr_id: ExprId }
   | { readonly op: 'PATCH_ATTR', readonly target: RegId, readonly name: string, readonly expr_id: ExprId }
   | { readonly op: 'PATCH_FOR', readonly mode: 'exclusive' | 'anchored', readonly anchor: RegId, readonly collection_expr_id: ExprId, readonly item_program_id: SubProgramId }
-  | { readonly op: 'PATCH_FOR', readonly mode: 'exclusive' | 'anchored', readonly anchor: RegId, readonly collection_expr_id: ExprId, readonly item_program_id: SubProgramId }
   | { readonly op: 'PATCH_IF', readonly mode: 'exclusive' | 'anchored', readonly anchor: RegId, readonly branches: readonly { readonly condition_expr_id: ExprId | null, readonly branch_program_id: SubProgramId }[] }
   | { readonly op: 'PATCH_COMPONENT', readonly instruction_register: RegId, readonly program_id: SubProgramId, readonly props_expr_id: ExprId }
   | { readonly op: 'PATCH_SPREAD', readonly target: number, readonly expr_id: number }
+  | { readonly op: 'PATCH_MOUNT', readonly slot: RegId, readonly anchor: RegId, readonly factory_expr_id: ExprId }

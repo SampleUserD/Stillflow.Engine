@@ -87,7 +87,7 @@ describe('Stillflow Nanopass Compiler E2E', () => {
 
     // 3. В теле присутствуют проверка битовой маски и возврат patch-функции
     expect(code.body).toContain('if (_dirty &')
-    expect(code.body).toContain('return (_dirty = -1) =>')
+    expect(code.body).toContain('(_dirty = -1) =>')
   })
 
   it('compiles <if>/<elif>/<else> branches in exclusive and anchored boundary modes', () => {

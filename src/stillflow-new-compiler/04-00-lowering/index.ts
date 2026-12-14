@@ -20,7 +20,8 @@ import {
   RegId,
   Phase04Context,
   ProgramBuilder,
-  ExpressionNode
+  ExpressionNode,
+  MountCall
 } from '@/stillflow-new-compiler/00-00-shared'
 import { ProgramModule } from '@/stillflow-new-compiler/00-00-shared/types'
 import { substitute_babel_expression } from '@/stillflow-new-compiler/03-01-inlining'
@@ -56,6 +57,7 @@ const is_aos_loop = (n: DesugaringNode): n is AoSLoop => n.kind === 'aos-loop'
 const is_branch_block = (n: DesugaringNode): n is BranchBlock => n.kind === 'branch-block'
 const is_local_scope = (n: DesugaringNode): n is LocalScope => n.kind === 'local-scope'
 const is_subroutine_call = (n: DesugaringNode): n is SubroutineCall => n.kind === 'subroutine-call'
+const is_mount_call = (n: DesugaringNode): n is MountCall => n.kind === 'mount-call'
 
 function can_clone_desugared(node: DesugaringNode): boolean {
   if (node.kind === 'static-text' || node.kind === 'dynamic-text') {
@@ -78,6 +80,8 @@ function attach_register(reg: RegId, ctx: Phase04Context): RegId {
   } else {
     ctx.subprogram.emit_mount({ op: 'INSERT_ROOT', parent: -1 as RegId, instruction_register: reg })
   }
+
+  ctx.subprogram.emit_unmount({ op: 'REMOVE_NODE', target: reg })
 
   return reg
 }
@@ -350,6 +354,7 @@ const lower_loop = <T extends SoALoop | AoSLoop>(
     ctx.subprogram.emit_guarded_patch(node.dirty_mask, [
       { op: 'PATCH_FOR', mode, anchor, collection_expr_id, item_program_id },
     ])
+    ctx.subprogram.emit_unmount({ op: 'CLEAR_FLOW', mode, anchor })
 
     return anchor
   })
@@ -371,6 +376,7 @@ const lower_branch_block: Step<DesugaringNode, RegId | null, Phase04Context> = p
     ctx.subprogram.emit_guarded_patch(node.dirty_mask, [
       { op: 'PATCH_IF', mode, anchor, branches },
     ])
+    ctx.subprogram.emit_unmount({ op: 'CLEAR_FLOW', mode, anchor })
 
     return anchor
   }
@@ -405,15 +411,6 @@ const lower_subroutine_call: Step<DesugaringNode, RegId | null, Phase04Context> 
       lower_single(target_hir, { ...ctx, subprogram: target_sp, parent_reg: null })
     }
 
-    const props = Object.entries(node.arguments).map(([k, v]) =>
-      types.objectProperty(
-        types.identifier(k),
-        v.kind === 'expression'
-          ? v.expression
-          : types.stringLiteral(v.kind === 'text' ? v.text : '')
-      )
-    )
-
     const arg_exprs = Object.values(node.arguments).map((v) =>
       v.kind === 'expression'
         ? v.expression
@@ -438,8 +435,24 @@ const lower_subroutine_call: Step<DesugaringNode, RegId | null, Phase04Context> 
     ctx.subprogram.emit_guarded_patch(mask, [
       { op: 'PATCH_COMPONENT', instruction_register: dst, program_id: target_sp_id, props_expr_id },
     ])
+    ctx.subprogram.emit_unmount({ op: 'UNMOUNT_SUB', slot: dst })
 
     return dst
+  }
+)
+
+const lower_mount_call: Step<DesugaringNode, RegId | null, Phase04Context> = pipe(
+  guard(is_mount_call),
+  (node, ctx) => {
+    const slot = ctx.subprogram.alloc_reg()
+    const { anchor } = resolve_boundary('anchor', ctx)
+    const source_id = ctx.program.register_expression(node.value)
+
+    ctx.subprogram.emit_mount({ op: 'MOUNT_CALL', anchor, factory_expr_id: source_id, slot })
+    ctx.subprogram.emit_patch({ op: 'PATCH_MOUNT', anchor, factory_expr_id: source_id, slot })
+    ctx.subprogram.emit_unmount({ op: 'UNMOUNT_CALL', slot })
+
+    return anchor
   }
 )
 
@@ -563,6 +576,7 @@ const lower_soa_loop: Step<DesugaringNode, RegId | null, Phase04Context> = pipe(
     ctx.subprogram.emit_guarded_patch(node.dirty_mask, [
       { op: 'PATCH_FOR', mode, anchor, collection_expr_id, item_program_id: driver_sp.id },
     ])
+    ctx.subprogram.emit_unmount({ op: 'CLEAR_FLOW', mode, anchor })
 
     return anchor
   }
@@ -581,7 +595,19 @@ const lower_single: Step<DesugaringNode, RegId | null, Phase04Context> = choice(
           lower_dynamic_element,
           choice(
             lower_soa_loop,
-            choice(lower_aos_loop, choice(lower_branch_block, choice(lower_local_scope, lower_subroutine_call)))
+            choice(
+              lower_aos_loop,
+              choice(
+                lower_branch_block,
+                choice(
+                  lower_mount_call,
+                  choice(
+                    lower_local_scope,
+                    lower_subroutine_call
+                  )
+                )
+              )
+            )
           )
         )
       )

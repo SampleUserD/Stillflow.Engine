@@ -14,7 +14,8 @@ import type {
   ProgramModule,
   SubProgram,
   SubProgramLocal,
-  ExprId
+  ExprId,
+  UnmountOp
 } from './types'
 
 export interface RegisteredExpression {
@@ -27,6 +28,7 @@ export class SubProgramBuilder {
   private readonly locals: SubProgramLocal[] = []
   private readonly mount: MountOp[] = []
   private readonly patch: PatchOp[] = []
+  private readonly unmount: UnmountOp[] = []
 
   private field_masks?: Readonly<Record<string, number>>
   private param_names?: readonly string[]
@@ -65,6 +67,10 @@ export class SubProgramBuilder {
 
   public emit_mount(op: MountOp): void {
     this.mount.push(op)
+  }
+
+  public emit_unmount(op: UnmountOp): void {
+    this.unmount.push(op)
   }
 
   public emit_patch(op: PatchOp): void {
@@ -116,6 +122,7 @@ export class SubProgramBuilder {
       locals: this.locals,
       mount: this.mount,
       patch: this.patch,
+      unmount: this.unmount,
       ...(this.field_masks ? { field_masks: this.field_masks } : {}),
     }
   }

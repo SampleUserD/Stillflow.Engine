@@ -53,7 +53,10 @@ declare global {
         when: boolean
       },
       else: {},
-      let: Record<string, any>
+      let: Record<string, any>,
+      mount: {
+        it: () => () => void
+      }
     }
   }
 }

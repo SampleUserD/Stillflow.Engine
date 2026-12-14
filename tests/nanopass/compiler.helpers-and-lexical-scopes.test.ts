@@ -51,7 +51,7 @@ function compileAndMount(source: string, extraSetup?: (collected: ReturnType<typ
     function __delegate_list() {}
     function __delegate(el, ev, fn) { el.addEventListener(ev, fn); }
     ${cleanModuleCode}
-    (function($parent) {
+    (function($parent, $before = null) {
        ${bodyCode}
     })(document.body);
   `

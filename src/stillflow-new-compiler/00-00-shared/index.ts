@@ -1,6 +1,6 @@
 import { ProgramBuilder, SubProgramBuilder } from '@/stillflow-new-compiler/00-00-shared/builder'
 import type { RegId } from '@/stillflow-new-compiler/00-00-shared/types'
-import { ComponentEntry, HelperEntry, LexicalScope } from '@/stillflow-new-compiler/vm-abstracts/vm.target'
+import type { ComponentEntry, HelperEntry, LexicalScope } from '@/stillflow-new-compiler/vm-abstracts/vm.target'
 import type { types } from '@babel/core'
 
 export type NodeId = number & { readonly __brand: 'NodeId' }
@@ -68,6 +68,7 @@ export type Semantics =
     readonly variables: Readonly<Record<string, HIRNode>>
   }
   | { readonly kind: 'component-call', readonly name: string, readonly attributes: readonly Attribute[] }
+  | { readonly kind: 'mount-call', readonly value: RawExpressionNode }
 
 export class SemanticScope {
   public constructor(
@@ -238,6 +239,10 @@ export interface DynamicElement extends BasicNode<'dynamic-element'> {
   readonly children: readonly DesugaringNode[]
 }
 
+export interface MountCall extends BasicNode<'mount-call'> {
+  readonly value: RawExpressionNode
+}
+
 export interface StaticText extends BasicNode<'static-text'> {
   readonly value: string
 }
@@ -288,6 +293,7 @@ export type DesugaringNode =
   | BranchBlock
   | LocalScope
   | SubroutineCall
+  | MountCall
 
 // [04-00-lowering]
 

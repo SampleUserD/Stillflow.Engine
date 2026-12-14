@@ -216,6 +216,23 @@ const desugar_let: Step<HIRNode, DesugaringNode, Phase03Context> = pipe(
   }
 )
 
+const desugar_mount_call: Step<HIRNode, DesugaringNode, Phase03Context> = pipe(
+  guard(is_element),
+  (node, context) => {
+    const semantics = get_semantics(node, context)
+
+    if (semantics.kind !== 'mount-call') {
+      return null
+    }
+
+    return {
+      id: node.id,
+      kind: 'mount-call',
+      value: semantics.value
+    }
+  }
+)
+
 const desugar_component_call: Step<HIRNode, SubroutineCall, Phase03Context> = pipe(
   guard(is_element),
   (node, context) => {
@@ -251,8 +268,11 @@ const desugar_single: Step<HIRNode, DesugaringNode, Phase03Context> = choice(
         choice(
           desugar_let,
           choice(
-            desugar_component_call,
-            desugar_native_element
+            desugar_mount_call,
+            choice(
+              desugar_component_call,
+              desugar_native_element
+            )
           )
         )
       )

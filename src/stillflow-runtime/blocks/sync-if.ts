@@ -1,4 +1,6 @@
-export type PatchFn = (dirty: number) => void;
+export type PatchFn = ((dirty: number) => void) & {
+  unmount?: () => void;
+};
 export type BranchRenderFn = (parent: Element, before: Node | null) => PatchFn;
 export type BranchSpec = readonly [cond: (() => unknown) | null, render: BranchRenderFn];
 
@@ -54,7 +56,9 @@ function sync_if(
 
   // Размонтируем старую ветку
   if (state.active !== -1) {
-    if (exclusive) {
+    if (state.patch?.unmount) {
+      state.patch.unmount();
+    } else if (exclusive) {
       parent.textContent = '';
     } else {
       clear_branch_nodes(parent, state.prev_sibling, before);

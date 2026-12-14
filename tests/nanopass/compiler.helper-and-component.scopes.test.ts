@@ -47,7 +47,7 @@ function compileAndMount(source: string) {
   // Исполняем сгенерированный шаблон и монтируем в document.body
   const executable = `
     ${moduleCode}
-    (function($parent) {
+    (function($parent, $before = null) {
       ${bodyCode}
     })(document.body);
   `

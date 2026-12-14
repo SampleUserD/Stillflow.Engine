@@ -82,7 +82,7 @@ patch($i, _dirty, $it) {
 1. **Baked `<template>` & SoA DOM Columns** — Static subtrees are hoisted into `cloneNode(true)` templates with `firstChild`/`nextSibling` cursors, while dynamic slots live in flat Structure-of-Arrays columns patched via dirty bitmasks.
 2. **Turing-Complete Compile-Time Control Flow** — `<for>`, `<if>/<elif>/<else>`, `<let>`, and recursive components are desugared and inlined with hygienic scoping at build time.
 3. **Lexical Scoping, Nested Components & Helper Inlining** — Supports arbitrarily nested local components, closures, local/cross-file helper functions, recursive helpers, and full TypeScript annotation stripping (`unwrap`) inside JSX expressions and handlers.
-4. **Keyless Lists via Fenwick Trees (`Flushable`)** — Tracks \(O(\log n)\) structural shifts and bulk updates without string keys or virtual node maps.
+4. **Keyless Lists via Fenwick Trees (`Flushable`)** — Tracks $(O(\log n)\)$ structural shifts and bulk updates without string keys or virtual node maps.
 5. **Compiler-Driven Event Delegation** — Statically distinguishes bubbling from non-bubbling events at build time, automatically hoisting `<for>` row handlers onto the parent list container to eliminate O(n) `addEventListener` calls.
 6. **Explicit Double-Buffered Transactions** — Coalesces bursts of async events into single atomic frames with zero proxy overhead.
 
@@ -92,8 +92,8 @@ patch($i, _dirty, $it) {
 | :--- | :---: | :---: | :---: | :---: | :---: |
 | `vanillajs` (baseline) | **1.00** | 1.00 | 1.00 | 1.00 | 1.00 |
 | **Stillflow v1.3.3** *(local Ryzen 5 3550H)* | **1.05** | 900.1 ms | 37.0 ms | 63.4 ms | 17.7 ms |
-| **Stillflow v1.0.5** *(official Krausest run)* | **1.08** | — | — | — | — |
-| `solid` *(official Krausest run)* | **1.13** | — | — | — | — |
+| **Stillflow v1.0.5** *(official Krausest run)* | **1.08** | — | — | — | — | — |
+| `solid` *(official Krausest run)* | **1.13** | — | — | — | — | — |
 
 *(Stillflow v1.3.3 is currently queued in [krausest/js-framework-benchmark#2180](https://github.com)).*
 
@@ -191,8 +191,6 @@ TSX Source
 ## Current Limitations & Roadmap
 
 * **Custom Render Targets (`define_target`):** The `MIR` layer is already target-agnostic; a declarative visitor API (`define_target`) for Canvas, WebGL, and TUI renderers is currently in progress.
-* **Dynamic Component Tags (`<Tag />`):** Component tags must be statically resolvable at compile time (use `<if>` / `<elif>` / `<else>` for conditional component switching).
-
 ---
 
 ## License
