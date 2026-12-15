@@ -35,6 +35,8 @@ function compileAndMount(source: string) {
     components: collected.locals,
     helpers: collected.local_helpers,
     scope: collected.root_scope,
+    imports: new Set(),
+    compile() { },
     uid: 0
   })
 

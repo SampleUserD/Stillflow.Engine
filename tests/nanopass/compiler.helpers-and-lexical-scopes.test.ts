@@ -35,6 +35,8 @@ function compileAndMount(source: string, extraSetup?: (collected: ReturnType<typ
     scope: collected.root_scope,
     helpers: collected.local_helpers,
     components: collected.locals,
+    imports: new Set(),
+    compile: () => { },
     uid: 0,
   })
 

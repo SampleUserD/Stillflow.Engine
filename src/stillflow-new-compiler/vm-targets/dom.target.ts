@@ -44,18 +44,24 @@ export const new_target_dom: Target = {
 
     const desugar_single = (node: HIRNode) => desugar(analyzed, node).node
 
-    const inlined_root = inline_components(desugared.node, desugared.context, desugar_single)
+    const inlined_root = inline_components(desugared.node, desugared.context, { desugar_single, compile: environment.compile })
     const lowered = lower_to_program(inlined_root, { ...desugared.context, desugar_single })
     const generated = generate_dom_code(lowered)
 
     const module_code = template.statements.ast(generated.templates_init)
     const body_code = template.statements.ast(generated.body)
 
-    if (generated.used_helpers.size > 0) {
+    const used_helpers = new Set(generated.used_helpers)
+
+    environment.imports.forEach(helper => used_helpers.delete(helper))
+
+    used_helpers.forEach(helper => environment.imports.add(helper))
+
+    if (used_helpers.size > 0) {
       return {
         module: [
           types.importDeclaration(
-            Array.from(generated.used_helpers).map(helper => types.importSpecifier(types.identifier(helper), types.identifier(helper))),
+            Array.from(used_helpers).map(helper => types.importSpecifier(types.identifier(helper), types.identifier(helper))),
             types.stringLiteral('@stillflow/engine')
           ),
           ...module_code

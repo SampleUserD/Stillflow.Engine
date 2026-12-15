@@ -417,7 +417,20 @@ function emit_subprogram_fn(sp: SubProgram, ctx: Omit<CodegenStepCtx, 'sp'>, is_
     lines.push(...patch_lines)
   }
 
-  if (unmount_lines.length > 0) {
+  if (is_entry) {
+    lines.push(`${inner_indent}const _update = ${fn_sig}`)
+    emit_update_body()
+    lines.push(`${inner_indent}};`)
+    lines.push(`${inner_indent}const $self = _update;`)
+
+    if (unmount_lines.length > 0) {
+      lines.push(`${inner_indent}_update.unmount = () => {`)
+      lines.push(...unmount_lines)
+      lines.push(`${inner_indent}};`)
+    }
+
+    lines.push(`${inner_indent}return _update;`)
+  } else if (unmount_lines.length > 0) {
     lines.push(`${inner_indent}const _update = ${fn_sig}`)
     emit_update_body()
     lines.push(`${inner_indent}};`)

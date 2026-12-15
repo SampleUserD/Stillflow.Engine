@@ -12,6 +12,10 @@ export class Fenwick {
     }
   }
 
+  public at(index: number): number {
+    return this._tree[index]
+  }
+
   public count(end: number): number {
     let amount = 0
 

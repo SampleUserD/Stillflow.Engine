@@ -339,6 +339,7 @@ export interface Phase03Context extends Pick<CompilationTables, 'ids' | 'compone
 export interface Phase0301Context extends Pick<CompilationTables, 'ids' | 'component_defs' | 'component_scopes' | 'scope_keys' | 'scopes' | 'bitmask_trie' | 'desugared_components' | 'lexical_scope' | 'helpers' | 'components' | 'semantics' | 'verdicts'> {
   readonly substitutions: Map<string, HIRNode>
 
+  compile(node: types.Node): void
   desugar_single(node: HIRNode): DesugaringNode
   visit_single(node: DesugaringNode, context: Phase0301Context): DesugaringNode
   visit_many(node: readonly DesugaringNode[], context: Phase0301Context): DesugaringNode[]

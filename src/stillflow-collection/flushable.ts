@@ -65,7 +65,15 @@ export class FlushableCollection<T> implements Flusher<T> {
   }
 
   public mutate_field<K extends keyof T & string>(index: number, key: K, mutator: (value: T[K]) => T[K]): void {
-    this._base.mutate(as_logical(index), value => value[key] = mutator(value[key]))
+    const value = this.at(index)
+
+    this._base.mutate_field(as_logical(index), key, mutator(value[key]))
+
+    this.touch_field(index, key)
+  }
+
+  public direct_mutate_field<K extends keyof T & string>(index: number, key: K, value: T[K]): void {
+    this._base.mutate_field(as_logical(index), key, value)
 
     this.touch_field(index, key)
   }
@@ -83,6 +91,7 @@ export class FlushableCollection<T> implements Flusher<T> {
     const index = this._base.$to_logical(as_physical(id))
 
     this._front.update_ids.push(index)
+    this._front.update_keys.push('')
     this._front.update_items.push(this._base.at(index))
   }
 

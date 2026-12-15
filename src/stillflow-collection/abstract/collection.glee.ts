@@ -16,6 +16,8 @@ export abstract class GleeCollection<T> implements PhysicalCollection<T>, Logica
 
   public abstract $mutate(index: PhysicalIndex, mutator: (value: T) => void): void
 
+  public abstract $mutate_field<K extends keyof T & string>(index: PhysicalIndex, field: K, value: T[K]): void
+
   public abstract $remove(index: PhysicalIndex): void
 
   public abstract $remove_range(left: PhysicalIndex, right: PhysicalIndex): void
@@ -38,6 +40,10 @@ export abstract class GleeCollection<T> implements PhysicalCollection<T>, Logica
     this.$mutate(this.$to_physical(id), mutator)
   }
 
+  public mutate_field<K extends keyof T & string>(index: LogicalIndex, field: K, value: T[K]): void {
+    this.$mutate_field(this.$to_physical(index), field, value)
+  }
+
   public remove(id: LogicalIndex): void {
     this.$remove(this.$to_physical(id))
   }
@@ -53,6 +59,8 @@ export abstract class GleeCollection<T> implements PhysicalCollection<T>, Logica
   public abstract attach(value: T[]): void
 
   public abstract clear(): void
+
+  public abstract insert(index: LogicalIndex, value: T): void
 
   public abstract serialize<R = T>(map: (item: T) => R): R[]
 

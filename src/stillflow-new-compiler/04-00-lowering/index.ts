@@ -175,7 +175,7 @@ function rebind_index_expression(expr_node: ExpressionNode, ctx: Phase04Context)
     ['$index', { id: ctx.ids.next(), kind: 'expression', expression: types.identifier('$i') }],
   ])
 
-  const rewritten = substitute_babel_expression(expr_node.expression, subs)
+  const rewritten = substitute_babel_expression(expr_node.expression, subs, ctx as any)
 
   return ctx.program.register_raw_babel_expression(rewritten)
 }

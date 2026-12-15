@@ -13,6 +13,8 @@ export interface PhysicalCollection<T> {
 
   $mutate(index: PhysicalIndex, mutator: (value: T) => void): void
 
+  $mutate_field<K extends keyof T & string>(index: PhysicalIndex, field: K, value: T[K]): void
+
   $remove(index: PhysicalIndex): void
 
   $remove_range(left: PhysicalIndex, right: PhysicalIndex): void

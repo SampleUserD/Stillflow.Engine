@@ -32,6 +32,8 @@ function compileSnippet(source: string) {
             scope: collected.root_scope,
             helpers: collected.local_helpers,
             components: collected.locals,
+            imports: new Set(),
+            compile: () => { },
             uid: factories.length + 1,
           })
 

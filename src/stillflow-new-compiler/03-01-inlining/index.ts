@@ -35,7 +35,7 @@ const is_local_scope = (node: DesugaringNode): node is LocalScope => node.kind =
 const is_subroutine_call = (node: DesugaringNode): node is SubroutineCall => node.kind === 'subroutine-call'
 const is_mount_call = (node: DesugaringNode): node is MountCall => node.kind === 'mount-call'
 
-export function substitute_babel_expression(expression: types.Expression, substitutions: ReadonlyMap<string, HIRNode>, { scope, seen }: { scope: LexicalScope | null, seen: ReadonlySet<types.Node> } = { scope: null, seen: new Set() }): types.Expression {
+export function substitute_babel_expression(expression: types.Expression, substitutions: ReadonlyMap<string, HIRNode>, context: Phase0301Context, { scope, seen }: { scope: LexicalScope | null, seen: ReadonlySet<types.Node> } = { scope: null, seen: new Set() }): types.Expression {
   const resolve_id = (id: types.Identifier): types.Expression => {
     const local = substitutions.get(id.name)
 
@@ -50,7 +50,7 @@ export function substitute_babel_expression(expression: types.Expression, substi
     const helper = lookup_helper(id.name, scope)
 
     if (helper && !seen.has(helper.node)) {
-      return expand_helper(helper, seen)
+      return expand_helper(helper, seen, context)
     }
 
     return id
@@ -107,7 +107,7 @@ function lookup_helper(name: string, scope: LexicalScope | null): HelperEntry | 
   }
 }
 
-function expand_helper(entry: HelperEntry, seen: ReadonlySet<types.Node>): types.Expression {
+function expand_helper(entry: HelperEntry, seen: ReadonlySet<types.Node>, context: Phase0301Context): types.Expression {
   const next_seen = new Set(seen).add(entry.node)
   const cloned_node = types.cloneNode(entry.node, true) as types.FunctionExpression | types.ArrowFunctionExpression
   const opts = { scope: entry.lexical_scope, seen: next_seen }
@@ -130,7 +130,7 @@ function expand_helper(entry: HelperEntry, seen: ReadonlySet<types.Node>): types
         if (Array.isArray(value)) {
           value.forEach((element, idx) => {
             if (element && types.isExpression(element)) {
-              const resolved = substitute_babel_expression(element, new Map(), opts)
+              const resolved = substitute_babel_expression(element, new Map(), context, opts)
 
               if (resolved !== element) {
                 replacements.push(() => { value[idx] = resolved })
@@ -138,7 +138,7 @@ function expand_helper(entry: HelperEntry, seen: ReadonlySet<types.Node>): types
             }
           })
         } else if (value && types.isExpression(value)) {
-          const resolved = substitute_babel_expression(value, new Map(), opts)
+          const resolved = substitute_babel_expression(value, new Map(), context, opts)
 
           if (resolved !== value) {
             replacements.push(() => { (node as any)[key] = resolved })
@@ -151,8 +151,10 @@ function expand_helper(entry: HelperEntry, seen: ReadonlySet<types.Node>): types
       apply()
     }
   } else {
-    cloned_node.body = substitute_babel_expression(cloned_node.body, new Map(), opts)
+    cloned_node.body = substitute_babel_expression(cloned_node.body, new Map(), context, opts)
   }
+
+  context.compile(cloned_node)
 
   return cloned_node
 }
@@ -167,7 +169,7 @@ function resolve_expression_node(node: RawExpressionNode, context: Phase0301Cont
   return {
     id: context.ids.next(),
     kind: 'expression',
-    expression: substitute_babel_expression(node.expression, context.substitutions, opts)
+    expression: substitute_babel_expression(node.expression, context.substitutions, context, opts)
   }
 }
 
@@ -422,9 +424,10 @@ const inline_single: Step<DesugaringNode, DesugaringNode, Phase0301Context> = ch
 
 const inline_many = expand
 
-export function inline_components(root: DesugaringNode, base: Phase03Context, desugar_single: (node: HIRNode) => DesugaringNode): DesugaringNode {
+export function inline_components(root: DesugaringNode, base: Phase03Context, { desugar_single, compile }: { desugar_single: (node: HIRNode) => DesugaringNode, compile: (root: types.Node) => void }): DesugaringNode {
   const context: Phase0301Context = {
     ...base,
+    compile,
     substitutions: new Map(),
     desugared_components: new Map(),
     desugar_single,

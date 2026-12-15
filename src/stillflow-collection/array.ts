@@ -35,8 +35,16 @@ export class ArrayCollection<T> extends GleeCollection<T> {
     mutator(this._data[index])
   }
 
+  public $mutate_field<K extends keyof T & string>(index: PhysicalIndex, field: K, value: T[K]): void {
+    this._data[index][field] = value
+  }
+
   public add(value: T): void {
     this._data.push(value)
+  }
+
+  public insert(index: LogicalIndex, value: T): void {
+    this._data.splice(index, 0, value)
   }
 
   public attach(value: T[]): void {

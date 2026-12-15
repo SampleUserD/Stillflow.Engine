@@ -13,6 +13,8 @@ export interface LogicalCollection<T> {
 
   mutate(id: LogicalIndex, mutator: (value: T) => void): void
 
+  mutate_field<K extends keyof T & string>(index: LogicalIndex, field: K, value: T[K]): void
+
   attach(value: T[]): void
 
   remove(id: LogicalIndex): void

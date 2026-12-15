@@ -39,6 +39,16 @@ export interface VMChunk {
   body: types.Statement[]
 }
 
+interface Environment {
+  readonly scope: LexicalScope,
+  readonly components: Map<string, ComponentEntry>,
+  readonly helpers: Map<string, HelperEntry>,
+  readonly uid: number
+  readonly imports: Set<string>
+
+  compile(root: types.Node): void
+}
+
 export interface VMTarget {
-  main(descriptor: types.JSXElement, environment: { scope: LexicalScope, components: Map<string, ComponentEntry>, helpers: Map<string, HelperEntry>, uid: number }): VMChunk
+  main(descriptor: types.JSXElement, environment: Environment): VMChunk
 }

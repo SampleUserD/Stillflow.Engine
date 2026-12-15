@@ -20,13 +20,22 @@ export class FenwickCollection<T> extends GleeCollection<T> {
   }
 
   public $to_logical(index: PhysicalIndex): LogicalIndex {
+    if (this._removes.size === 0) {
+      return as_logical(index)
+    }
+
     const removed_count = index > 0 ? this._tree.count(index - 1) : 0
 
     return as_logical(index - removed_count)
   }
 
   public $to_physical(id: LogicalIndex): PhysicalIndex {
+    if (this._removes.size === 0) {
+      return as_physical(id)
+    }
+
     let physical_index = 0
+    let sum_removed = 0
     let step = 1
 
     const active_length = this._data.length - this._shift
@@ -36,17 +45,16 @@ export class FenwickCollection<T> extends GleeCollection<T> {
       step *= 2
     }
 
-    for (let index = step; index > 0; index >>= 1) {
-      const next = physical_index + index
+    for (let bit = step; bit > 0; bit >>= 1) {
+      const next = physical_index + bit
 
-      // Не выходим за границы данных
-      if (next < active_length) {
-        // count(next) теперь корректен благодаря двойному Фенвику
-        const removed = this._tree.count(next - 1)
-        const logical = next - removed
+      if (next <= active_length) {
+        // В 1-индексированном Фенвике _tree.raw[next] хранит сумму ровно на [physical_index + 1 .. next]
+        const next_removed = sum_removed + this._tree.at(next)
 
-        if (logical <= id) {
+        if (next - next_removed <= id) {
           physical_index = next
+          sum_removed = next_removed
         }
       }
     }
@@ -71,6 +79,10 @@ export class FenwickCollection<T> extends GleeCollection<T> {
 
   public $mutate(index: PhysicalIndex, mutator: (value: T) => void): void {
     mutator(this.$at(index))
+  }
+
+  public $mutate_field<K extends keyof T & string>(index: PhysicalIndex, field: K, value: T[K]): void {
+    this._data[index][field] = value
   }
 
   public shrink(): void {
@@ -130,6 +142,10 @@ export class FenwickCollection<T> extends GleeCollection<T> {
     }
   }
 
+  public insert(index: LogicalIndex, value: T): void {
+    this.add(value)
+  }
+
   public serialize<R = T>(map: (item: T) => R): R[] {
     this.shrink()
 
@@ -181,7 +197,7 @@ export class FenwickCollection<T> extends GleeCollection<T> {
   }
 
   public get $size(): number {
-    return this._data.length - this._shift - this._tree.count(this._data.length - this._shift)
+    return this._data.length - this._shift - this._removes.size
   }
 
   public get $capacity(): number {
