@@ -311,6 +311,8 @@ function emit_soa_driver_fn(sp: SubProgram, ctx: Omit<CodegenStepCtx, 'sp'>): st
     ...non_root_cols.map(({ i }) => `_c${i} = []`),
   ].join(', ')
 
+  const all_arrays = ['__roots', ...non_root_cols.map(({ i }) => `_c${i}`)]
+
   const lines: string[] = [
     `${ctx.indent}const ${sp_fn(ctx.uid, sp.id)} = (() => {`,
     `${ctx.indent}  const ${col_decls};`,
@@ -354,8 +356,6 @@ function emit_soa_driver_fn(sp: SubProgram, ctx: Omit<CodegenStepCtx, 'sp'>): st
   lines.push(`${ctx.indent}    swap(i, j) {`)
   lines.push(`${ctx.indent}      let t;`)
 
-  const all_arrays = ['__roots', ...non_root_cols.map(({ i }) => `_c${i}`)]
-
   for (const arr of all_arrays) {
     lines.push(`${ctx.indent}      t = ${arr}[i]; ${arr}[i] = ${arr}[j]; ${arr}[j] = t;`)
   }
@@ -366,6 +366,25 @@ function emit_soa_driver_fn(sp: SubProgram, ctx: Omit<CodegenStepCtx, 'sp'>): st
   for (const arr of all_arrays) {
     lines.push(`${ctx.indent}      ${arr}.splice(i, 1);`)
   }
+
+  lines.push(`${ctx.indent}    },`)
+
+  lines.push(`${ctx.indent}    patch_range(items, _dirty, start, end) {`)
+
+  columns.forEach((col, idx) => {
+    const target = col.is_root ? '__roots[$i]' : `_c${idx}[$i]`
+    const stmt =
+      col.kind === 'text'
+        ? `${target}.data = ${ctx.expr(col.expr_id)};`
+        : emit_prop_assign(target, col.attr_name!, ctx.expr(col.expr_id))
+
+    lines.push(`${ctx.indent}      if (_dirty & ${col.dirty_mask || -1}) {`)
+    lines.push(`${ctx.indent}        for (let $i = start; $i < end; $i++) {`)
+    lines.push(`${ctx.indent}          const $it = items[$i];`)
+    lines.push(`${ctx.indent}          ${stmt}`)
+    lines.push(`${ctx.indent}        }`)
+    lines.push(`${ctx.indent}      }`)
+  })
 
   lines.push(`${ctx.indent}    },`)
   lines.push(`${ctx.indent}    clear() {`)

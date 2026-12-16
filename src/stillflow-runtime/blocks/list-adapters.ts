@@ -18,6 +18,7 @@ export interface SoaListDriver<T> {
   readonly __masks: Record<string, number>;
   create(item: T, index: number): Node;
   patch(index: number, dirty: number, item: T): void;
+  patch_range(items: T[], dirty: number, start: number, end: number): void
   swap(i: number, j: number): void;
   remove(index: number): void;
   clear(): void;
@@ -28,6 +29,7 @@ export interface ListStorageAdapter<T> {
   mount_item(target: Node, before: Node | null, item: T, index: number): void;
   append_item(target: Node, before: Node | null, item: T, index: number): void;
   patch_at(index: number, key: string, item: T): void;
+  patch_updates?(ids: readonly number[], keys: readonly string[], items: readonly T[]): void;
   swap_items(parent: Node, i: number, j: number): void;
   remove_indices(parent: Node, removes: ReadonlySet<number>): void;
   clear_all(parent: Element, exclusive: boolean): void;
@@ -53,6 +55,42 @@ class SoaListAdapter<T> implements ListStorageAdapter<T> {
   patch_at(index: number, key: string, item: T): void {
     const mask = key ? (this.driver.__masks[key] ?? 0x7fffffff) : 0x7fffffff;
     this.driver.patch(index, mask, item);
+  }
+
+  patch_updates(ids: readonly number[], keys: readonly string[], items: readonly T[]): void {
+    const len = ids.length;
+    if (len === 0) return;
+
+    const driver = this.driver;
+    const masks = driver.__masks;
+
+    // Если все обновления в батче по одному ключу (частый случай: partial update или select row) —
+    // вычисляем маску ОДИН раз вне цикла!
+    const first_key = keys[0];
+    let same_key = true;
+
+    for (let k = 1; k < len; k++) {
+      if (keys[k] !== first_key) {
+        same_key = false;
+        break;
+      }
+    }
+
+    if (same_key) {
+      const mask = first_key ? (masks[first_key] ?? 0x7fffffff) : 0x7fffffff;
+
+      for (let k = 0; k < len; k++) {
+        driver.patch(ids[k], mask, items[k]);
+      }
+
+      return;
+    }
+
+    for (let k = 0; k < len; k++) {
+      const key = keys[k];
+      const mask = key ? (masks[key] ?? 0x7fffffff) : 0x7fffffff;
+      driver.patch(ids[k], mask, items[k]);
+    }
   }
 
   swap_items(parent: Node, i: number, j: number): void {

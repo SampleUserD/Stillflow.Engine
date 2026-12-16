@@ -644,9 +644,10 @@ const lower_soa_loop: Step<DesugaringNode, RegId | null, Phase04Context> = pipe(
         driver_sp.emit_mount({ op: 'SET_TEXT', target: target_reg, expr_id: mount_expr_id })
 
         for (const ref of extract_references_from_expression(binding.node.value.expression)) {
-          if (ref.startsWith('$it.')) {
-            masks[ref.slice(4)] = binding.node.dirty_mask
-          }
+          const path = ref.startsWith('$it.') ? ref.slice(4) : ref
+          const bit = ctx.bitmask_trie.get_invalidation_mask(path.split('.'))
+
+          masks[path] = bit
         }
 
         col_regs.push(target_reg)

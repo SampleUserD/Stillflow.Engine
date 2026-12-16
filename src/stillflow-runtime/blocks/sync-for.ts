@@ -65,8 +65,14 @@ function sync_for<T>(
     delta.swaps.forEach((j, i) => adapter!.swap_items(parent, i, j));
   }
 
-  for (let k = 0; k < delta.update_ids.length; k++) {
-    adapter.patch_at(delta.update_ids[k], delta.update_keys[k], delta.update_items[k]);
+  if (delta.update_ids.length > 0) {
+    if (adapter.patch_updates) {
+      adapter.patch_updates(delta.update_ids, delta.update_keys, delta.update_items);
+    } else {
+      for (let k = 0; k < delta.update_ids.length; k++) {
+        adapter.patch_at(delta.update_ids[k], delta.update_keys[k], delta.update_items[k]);
+      }
+    }
   }
 
   // 4. Добавление в хвост (add / attach)
