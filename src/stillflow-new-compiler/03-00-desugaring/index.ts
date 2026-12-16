@@ -1,3 +1,5 @@
+import { types } from '@babel/core'
+
 import {
   DynamicText,
   SubroutineCall,
@@ -14,7 +16,9 @@ import {
   LocalScope,
   iterate,
   choice,
-  Phase0201Context
+  Phase0201Context,
+  NodeIdGenerator,
+  DesugaredEvent
 } from '@/stillflow-new-compiler/00-00-shared'
 
 const is_text = (node: HIRNode): node is Extract<HIRNode, { kind: 'text' }> => node.kind === 'text'
@@ -39,6 +43,24 @@ function get_verdicts(node: HIRNode, context: Phase03Context): NodeVerdict {
   }
 
   return verdict
+}
+
+function desugar_event_expression(expr: types.Expression, ids: NodeIdGenerator): DesugaredEvent {
+  if (
+    types.isArrayExpression(expr) &&
+    expr.elements.length === 2 &&
+    expr.elements[0] && types.isExpression(expr.elements[0]) &&
+    expr.elements[1] && types.isExpression(expr.elements[1])
+  ) {
+    return {
+      handler: { id: ids.next(), kind: 'expression', expression: expr.elements[0] },
+      payload: { id: ids.next(), kind: 'expression', expression: expr.elements[1] },
+    }
+  }
+
+  return {
+    handler: { id: ids.next(), kind: 'expression', expression: expr },
+  }
 }
 
 const desugar_static_text: Step<HIRNode, DesugaringNode, Phase03Context> = pipe(
@@ -88,13 +110,19 @@ const desugar_native_element: Step<HIRNode, DesugaringNode, Phase03Context> = pi
       }
     }
 
+    const events: Record<string, DesugaredEvent> = {}
+
+    for (const [key, event] of Object.entries(semantics.events)) {
+      events[key] = desugar_event_expression(event.expression, context.ids)
+    }
+
     return {
       id: node.id,
       kind: 'dynamic-element',
       tag: node.tag,
       static_attributes: semantics.statics,
       dynamic_attributes: semantics.dynamics,
-      events: semantics.events,
+      events: events,
       children
     }
   }

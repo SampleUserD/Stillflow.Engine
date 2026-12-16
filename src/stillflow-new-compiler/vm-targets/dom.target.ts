@@ -9,6 +9,7 @@ import { desugar } from "@/stillflow-new-compiler/03-00-desugaring"
 import { lower_to_program } from "@/stillflow-new-compiler/04-00-lowering"
 import { generate_dom_code } from "@/stillflow-new-compiler/05-00-codegen"
 import { inline_components } from '@/stillflow-new-compiler/03-01-inlining'
+import { hoist_pure_closures } from '@/stillflow-new-compiler/03-02-hoisting'
 
 export const new_target_dom: Target = {
   main(node, environment) {
@@ -45,7 +46,8 @@ export const new_target_dom: Target = {
     const desugar_single = (node: HIRNode) => desugar(analyzed, node).node
 
     const inlined_root = inline_components(desugared.node, desugared.context, { desugar_single, compile: environment.compile })
-    const lowered = lower_to_program(inlined_root, { ...desugared.context, desugar_single })
+    const hoisted_root = hoist_pure_closures(inlined_root, desugared.context)
+    const lowered = lower_to_program(hoisted_root, { ...desugared.context, desugar_single })
     const generated = generate_dom_code(lowered)
 
     const module_code = template.statements.ast(generated.templates_init)

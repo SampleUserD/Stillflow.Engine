@@ -20,7 +20,8 @@ import {
   choice,
   iterate,
   Phase03Context,
-  MountCall
+  MountCall,
+  DesugaredEvent
 } from '@/stillflow-new-compiler/00-00-shared'
 import { HelperEntry, LexicalScope } from '@/stillflow-new-compiler/vm-abstracts/vm.target'
 
@@ -274,15 +275,26 @@ const inline_static_element: Step<DesugaringNode, StaticElement, Phase0301Contex
 
 const inline_dynamic_element: Step<DesugaringNode, DynamicElement, Phase0301Context> = pipe(
   guard(is_dynamic_element),
-  (node, context): DynamicElement => ({
-    id: context.substitutions.size > 0 ? context.ids.next() : node.id,
-    kind: 'dynamic-element',
-    tag: node.tag,
-    static_attributes: node.static_attributes,
-    dynamic_attributes: resolve_expression_record(node.dynamic_attributes, context),
-    events: resolve_expression_record(node.events, context),
-    children: context.visit_many(node.children, context)
-  })
+  (node, context): DynamicElement => {
+    const events: Record<string, DesugaredEvent> = {}
+
+    for (const [key, event] of Object.entries(node.events)) {
+      events[key] = {
+        handler: resolve_expression_node(event.handler, context),
+        payload: event.payload !== undefined ? resolve_expression_node(event.payload, context) : undefined
+      }
+    }
+
+    return {
+      id: context.substitutions.size > 0 ? context.ids.next() : node.id,
+      kind: 'dynamic-element',
+      tag: node.tag,
+      static_attributes: node.static_attributes,
+      dynamic_attributes: resolve_expression_record(node.dynamic_attributes, context),
+      children: context.visit_many(node.children, context),
+      events
+    }
+  }
 )
 
 const inline_soa_loop: Step<DesugaringNode, SoALoop, Phase0301Context> = pipe(

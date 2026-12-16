@@ -225,6 +225,16 @@ export interface NodeVerdict {
 
 // [03-00-DESUGARING]
 
+export interface Hoisting {
+  readonly name: string
+  readonly initializer: ExpressionNode
+}
+
+export interface DesugaredEvent {
+  readonly handler: ExpressionNode
+  readonly payload?: ExpressionNode
+}
+
 export interface StaticElement extends BasicNode<'static-element'> {
   readonly tag: string
   readonly static_attributes: Readonly<Record<string, string>>
@@ -235,7 +245,7 @@ export interface DynamicElement extends BasicNode<'dynamic-element'> {
   readonly tag: string
   readonly dynamic_attributes: Readonly<Record<string, ExpressionNode>>
   readonly static_attributes: Readonly<Record<string, string>>
-  readonly events: Readonly<Record<string, ExpressionNode>>
+  readonly events: Readonly<Record<string, DesugaredEvent>>
   readonly children: readonly DesugaringNode[]
 }
 
@@ -278,6 +288,11 @@ export interface LocalScope extends BasicNode<'local-scope'> {
   readonly body: readonly DesugaringNode[]
 }
 
+export interface HoistingScope extends BasicNode<'hoisting-scope'> {
+  readonly bindings: Hoisting[]
+  readonly body: readonly DesugaringNode[]
+}
+
 export interface SubroutineCall extends BasicNode<'subroutine-call'> {
   readonly target: string
   readonly arguments: Readonly<Record<string, HIRNode>>
@@ -294,6 +309,7 @@ export type DesugaringNode =
   | LocalScope
   | SubroutineCall
   | MountCall
+  | HoistingScope
 
 // [04-00-lowering]
 

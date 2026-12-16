@@ -21,9 +21,10 @@ import {
   Phase04Context,
   ProgramBuilder,
   ExpressionNode,
-  MountCall
+  MountCall,
+  HoistingScope
 } from '@/stillflow-new-compiler/00-00-shared'
-import { ProgramModule } from '@/stillflow-new-compiler/00-00-shared/types'
+import { NavStep, ProgramModule } from '@/stillflow-new-compiler/00-00-shared/types'
 import { substitute_babel_expression } from '@/stillflow-new-compiler/03-01-inlining'
 import { extract_references_from_expression } from '@/stillflow-new-compiler/02-01-analysis/extract-refs'
 
@@ -44,6 +45,7 @@ export interface SoAListEventMeta {
   readonly event_name: string
   readonly prop_name: string
   readonly handler_expr_id: number
+  readonly payload_expr_id: number
   readonly target_reg: RegId
 }
 
@@ -58,6 +60,7 @@ const is_branch_block = (n: DesugaringNode): n is BranchBlock => n.kind === 'bra
 const is_local_scope = (n: DesugaringNode): n is LocalScope => n.kind === 'local-scope'
 const is_subroutine_call = (n: DesugaringNode): n is SubroutineCall => n.kind === 'subroutine-call'
 const is_mount_call = (n: DesugaringNode): n is MountCall => n.kind === 'mount-call'
+const is_hoisting_scope = (n: DesugaringNode): n is HoistingScope => n.kind === 'hoisting-scope'
 
 function can_clone_desugared(node: DesugaringNode): boolean {
   if (node.kind === 'static-text' || node.kind === 'dynamic-text') {
@@ -91,8 +94,9 @@ interface DynamicBinding {
   readonly node: DynamicText | DynamicElement
 }
 
-function serialize_cloneable_tree(node: DesugaringNode): { html: string, bindings: DynamicBinding[] } {
+function serialize_cloneable_tree(node: DesugaringNode): { html: string, bindings: DynamicBinding[], sibling_counts: ReadonlyMap<string, number> } {
   const bindings: DynamicBinding[] = []
+  const sibling_counts = new Map<string, number>()
 
   const visit_node = (node: DesugaringNode, path: readonly number[], children: readonly DesugaringNode[]): string => {
     if (node.kind === 'static-text') {
@@ -144,6 +148,8 @@ function serialize_cloneable_tree(node: DesugaringNode): { html: string, binding
         }
       }
 
+      sibling_counts.set(path.join('.'), dom_index)
+
       return `<${node.tag}${serialized_attributes}>${inner_html}</${node.tag}>`
     }
 
@@ -153,20 +159,23 @@ function serialize_cloneable_tree(node: DesugaringNode): { html: string, binding
   if (node.kind === 'static-element' || node.kind === 'dynamic-element') {
     return {
       html: visit_node(node, [], node.children),
-      bindings
+      bindings,
+      sibling_counts
     }
   }
 
   if (node.kind === 'dynamic-text' || node.kind === 'static-text') {
     return {
       html: visit_node(node, [], []),
-      bindings
+      bindings,
+      sibling_counts
     }
   }
 
   return {
     html: String(),
-    bindings
+    bindings,
+    sibling_counts
   }
 }
 
@@ -180,27 +189,129 @@ function rebind_index_expression(expr_node: ExpressionNode, ctx: Phase04Context)
   return ctx.program.register_raw_babel_expression(rewritten)
 }
 
+// В 04-00-lowering.ts
+
+// Расширяем CHILD_AT в типах (или добавляем поле nav?: NavStep)
+// Если nav не задан — работает старый код, если задан — генерируем оптимальный шаг.
+function build_and_emit_trie(
+  root_reg: RegId,
+  bindings: readonly DynamicBinding[],
+  sibling_counts: ReadonlyMap<string, number>,
+  emit_child_at: (register: RegId, base: RegId, steps: NavStep[]) => void,
+  alloc_reg: () => RegId
+): Map<DynamicBinding, RegId> {
+  interface Node {
+    dom_index: number
+    parent_path_key: string
+    bindings: DynamicBinding[]
+    children: Map<number, Node>
+  }
+
+  const root: Node = { dom_index: 0, parent_path_key: '', bindings: [], children: new Map() }
+
+  // 1. Собираем Trie из путей всех биндингов
+  for (const b of bindings) {
+    let curr = root
+    for (let i = 0; i < b.path.length; i++) {
+      const idx = b.path[i]
+      let next = curr.children.get(idx)
+      if (!next) {
+        next = {
+          dom_index: idx,
+          parent_path_key: b.path.slice(0, i).join('.'),
+          bindings: [],
+          children: new Map(),
+        }
+        curr.children.set(idx, next)
+      }
+      curr = next
+    }
+    curr.bindings.push(b)
+  }
+
+  const result = new Map<DynamicBinding, RegId>()
+
+  // 2. Обходим Trie в глубину и эмитим оптимальные шаги
+  const traverse = (node: Node, base_reg: RegId, pending_steps: NavStep[]) => {
+    const is_target = node.bindings.length > 0
+    const is_branch = node.children.size > 1
+    let current_reg = base_reg
+    let next_pending = pending_steps
+
+    // Материализуем регистр только если узел нужен как цель или как точка ветвления
+    if ((is_target || is_branch) && pending_steps.length > 0) {
+      current_reg = alloc_reg()
+      emit_child_at(current_reg, base_reg, pending_steps)
+      next_pending = []
+    }
+
+    for (const b of node.bindings) {
+      result.set(b, current_reg)
+    }
+
+    if (node.children.size === 0) {
+      return current_reg
+    }
+
+    const sorted = Array.from(node.children.values()).sort((a, b) => a.dom_index - b.dom_index)
+    const total = sibling_counts.get(sorted[0].parent_path_key) ?? (sorted[sorted.length - 1].dom_index + 1)
+
+    let prev_idx = -1
+    let prev_reg: RegId | null = null
+
+    for (const child of sorted) {
+      const idx = child.dom_index
+      const cost_start = idx + 1
+      const cost_end = total - idx
+      // Шаг от соседа возможен только если сосед был материализован в регистр (next_pending пуст)
+      const cost_prev = prev_reg !== null ? idx - prev_idx : Infinity
+      const min_cost = Math.min(cost_start, cost_end, cost_prev)
+
+      let child_reg: RegId
+
+      if (min_cost === cost_prev && prev_reg !== null) {
+        child_reg = traverse(child, prev_reg, [{ direction: 'next', count: idx - prev_idx }])
+      } else if (min_cost === cost_start) {
+        child_reg = traverse(child, current_reg, [...next_pending, { direction: 'first', count: idx }])
+      } else {
+        child_reg = traverse(child, current_reg, [...next_pending, { direction: 'last', count: total - 1 - idx }])
+      }
+
+      // Запоминаем соседа как опорный якорь, только если он сам стал регистром
+      if (child.bindings.length > 0 || child.children.size > 1) {
+        prev_idx = idx
+        // Находим выделенный для child регистр (можно вернуть его из traverse)
+        prev_reg = child_reg
+      }
+    }
+
+    return current_reg
+  }
+
+  traverse(root, root_reg, [])
+
+  return result
+}
+
 // 4. Клонируемое поддерево: CLONE_TEMPLATE + CHILD_AT + привязка динамики
 const lower_cloneable: Step<DesugaringNode, RegId | null, Phase04Context> = is_cloneable(
   (node, ctx) => {
-    const { html, bindings } = serialize_cloneable_tree(node)
+    const { html, bindings, sibling_counts } = serialize_cloneable_tree(node)
     const template_id = ctx.program.register_template(html)
     const root_reg = ctx.subprogram.alloc_reg()
 
     ctx.subprogram.emit_mount({ op: 'CLONE_TEMPLATE', destination: root_reg, template_id })
 
-    for (const binding of bindings) {
-      let target_reg = root_reg
+    const reg_map = build_and_emit_trie(
+      root_reg,
+      bindings,
+      sibling_counts,
+      (dst, src, steps) => ctx.subprogram.emit_mount({ op: 'CHILD_AT', dst, src, steps }),
+      () => ctx.subprogram.alloc_reg()
+    )
 
-      if (binding.path.length > 0) {
-        target_reg = ctx.subprogram.alloc_reg()
-        ctx.subprogram.emit_mount({
-          op: 'CHILD_AT',
-          dst: target_reg,
-          src: root_reg,
-          index_path: binding.path,
-        })
-      }
+    for (const binding of bindings) {
+      let target_reg = reg_map.get(binding) || root_reg
 
       if (binding.node.kind === 'dynamic-text') {
         const expr_id = ctx.program.register_expression(binding.node.value)
@@ -230,15 +341,24 @@ function bind_dynamic_element_props(target: RegId, el: DynamicElement, ctx: Phas
   }
 
   for (const [event_name, handler_node] of Object.entries(el.events)) {
-    const handler_expr_id = ctx.program.register_expression(handler_node)
+    const handler_expr_id = ctx.program.register_expression(handler_node.handler)
 
-    ctx.subprogram.emit_mount({
-      op: 'BIND_EVENT',
+    const operation = {
+      op: 'BIND_EVENT' as const,
       target,
       event_name,
       handler_expr_id,
+      payload_expr_id: undefined,
       delegated: DELEGATABLE_EVENTS.has(event_name),
-    })
+    }
+
+    if (handler_node.payload !== undefined) {
+      const payload_expr_id = ctx.program.register_expression(handler_node.payload)
+
+      operation.payload_expr_id = payload_expr_id
+    }
+
+    ctx.subprogram.emit_mount(operation)
   }
 }
 
@@ -390,6 +510,24 @@ const lower_local_scope: Step<DesugaringNode, RegId | null, Phase04Context> = pi
   }
 )
 
+const lower_hoisting_scope: Step<DesugaringNode, RegId | null, Phase04Context> = pipe(
+  guard(is_hoisting_scope),
+  (node, context) => {
+    context.subprogram.add_hoisted(
+      node.bindings.map(binding => {
+        return {
+          name: binding.name,
+          initializer: context.program.register_expression(binding.initializer)
+        }
+      })
+    )
+
+    lower_many(node.body, context)
+
+    return null
+  }
+)
+
 const lower_subroutine_call: Step<DesugaringNode, RegId | null, Phase04Context> = pipe(
   guard(is_subroutine_call),
   (node, ctx) => {
@@ -475,11 +613,19 @@ const lower_soa_loop: Step<DesugaringNode, RegId | null, Phase04Context> = pipe(
     }
 
     const driver_sp = ctx.program.create_subprogram('soa_driver' as any, ctx.subprogram.id)
-    const { html, bindings } = serialize_cloneable_tree(node.body[0])
+    const { html, bindings, sibling_counts } = serialize_cloneable_tree(node.body[0])
     const template_id = ctx.program.register_template(html)
     const root_reg = driver_sp.alloc_reg()
 
     driver_sp.emit_mount({ op: 'CLONE_TEMPLATE', destination: root_reg, template_id })
+
+    const reg_map = build_and_emit_trie(
+      root_reg,
+      bindings,
+      sibling_counts,
+      (dst, src, steps) => driver_sp.emit_mount({ op: 'CHILD_AT', dst, src, steps }),
+      () => driver_sp.alloc_reg()
+    )
 
     const columns: SoAColumnMeta[] = []
     const list_events: SoAListEventMeta[] = []
@@ -489,13 +635,7 @@ const lower_soa_loop: Step<DesugaringNode, RegId | null, Phase04Context> = pipe(
     let event_slot = 0
 
     for (const binding of bindings) {
-      let target_reg = root_reg
-
-      if (binding.path.length > 0) {
-        target_reg = driver_sp.alloc_reg()
-
-        driver_sp.emit_mount({ op: 'CHILD_AT', dst: target_reg, src: root_reg, index_path: binding.path })
-      }
+      let target_reg = reg_map.get(binding) || root_reg
 
       if (binding.node.kind === 'dynamic-text') {
         const mount_expr_id = ctx.program.register_expression(binding.node.value)
@@ -513,8 +653,6 @@ const lower_soa_loop: Step<DesugaringNode, RegId | null, Phase04Context> = pipe(
 
         columns.push({ kind: 'text', expr_id: patch_expr_id, dirty_mask: binding.node.dirty_mask, is_root: target_reg === root_reg })
       } else {
-        const mask = ctx.program.tables.verdicts.get(binding.node.id)?.dirty_mask ?? 0
-
         for (const [name, expr_node] of Object.entries(binding.node.dynamic_attributes)) {
           const mount_expr_id = ctx.program.register_expression(expr_node)
           const patch_expr_id = rebind_index_expression(expr_node, ctx)
@@ -544,13 +682,18 @@ const lower_soa_loop: Step<DesugaringNode, RegId | null, Phase04Context> = pipe(
         for (const [raw_name, handler_node] of Object.entries(binding.node.events)) {
           const event_name = raw_name.toLowerCase()
 
-          const handler_expr_id = ctx.program.register_expression(handler_node)
+          const handler_expr_id = ctx.program.register_expression(handler_node.handler)
+          const payload_expr_id = handler_node.payload !== undefined
+            ? ctx.program.register_expression(handler_node.payload)
+            : undefined
+
           const prop_name = `__sf_${event_name}_${event_slot++}`
 
           list_events.push({
             event_name,
             prop_name,
             handler_expr_id,
+            payload_expr_id,
             target_reg
           })
         }
@@ -602,8 +745,11 @@ const lower_single: Step<DesugaringNode, RegId | null, Phase04Context> = choice(
                 choice(
                   lower_mount_call,
                   choice(
-                    lower_local_scope,
-                    lower_subroutine_call
+                    lower_hoisting_scope,
+                    choice(
+                      lower_local_scope,
+                      lower_subroutine_call
+                    )
                   )
                 )
               )

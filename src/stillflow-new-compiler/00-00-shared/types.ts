@@ -1,7 +1,14 @@
+import { Hoisting } from "@/stillflow-new-compiler/00-00-shared"
+
 export type RegId = number
 export type ExprId = number
 export type BlueprintId = number
 export type SubProgramId = number
+
+export interface LoweredHoisting {
+  name: string
+  initializer: ExprId
+}
 
 export type BlueprintNode =
   | {
@@ -28,6 +35,7 @@ export interface SubProgram {
   readonly kind: 'root' | 'for_item' | 'if_branch' | 'component_slot' | 'recursive_component'
   readonly register_count: number
   readonly root_regs: readonly RegId[]
+  readonly hoisted: readonly LoweredHoisting[]
   readonly locals: SubProgramLocal[]
   readonly mount: readonly MountOp[]
   readonly patch: readonly PatchOp[]
@@ -42,6 +50,11 @@ export interface SubProgramLocal {
   readonly mask: number
 }
 
+export interface NavStep {
+  readonly direction: 'first' | 'last' | 'next' | 'prev'
+  readonly count: number
+}
+
 export type UnmountOp =
   | { readonly op: 'REMOVE_NODE'; readonly target: RegId }
   | { readonly op: 'UNMOUNT_CALL'; readonly slot: RegId }
@@ -51,7 +64,7 @@ export type UnmountOp =
 export type MountOp =
   | { readonly op: 'CREATE_EL', readonly dst: RegId, readonly tag: string }
   | { readonly op: 'INSTANTIATE_BLUEPRINT', readonly dst: RegId, readonly blueprint_id: BlueprintId }
-  | { readonly op: 'CHILD_AT', readonly dst: RegId, readonly src: RegId, readonly index_path: readonly number[] }
+  | { readonly op: 'CHILD_AT', readonly dst: RegId, readonly src: RegId, steps: NavStep[] }
   | { readonly op: 'CREATE_STATIC_TEXT', readonly dst: RegId, readonly text: string }
   | { readonly op: 'CREATE_DYN_TEXT', readonly dst: RegId, readonly expr_id: ExprId }
   | { readonly op: 'CREATE_ANCHOR', readonly dst: RegId }
@@ -67,6 +80,7 @@ export type MountOp =
     readonly target: RegId,
     readonly event_name: string,
     readonly handler_expr_id: ExprId,
+    readonly payload_expr_id?: ExprId,
     readonly delegated: boolean,
     readonly list_prop?: string
   }

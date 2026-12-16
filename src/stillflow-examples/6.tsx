@@ -2,10 +2,12 @@ import { runtime, collections } from '@stillflow/engine'
 
 const { $, $it, $self } = runtime
 
+let type: 'header' | 'counter' = 'header'
+
 const plugins = collections.Flushable.fenwick<any>()
 
 function create_counter() {
-  let counter = 1
+  let counter = 0
 
   const Counter = $(
     <div>
@@ -32,15 +34,42 @@ function create_counter() {
   plugins.add(Counter)
 }
 
-function oninput() {
-  create_counter()
+function create_header() {
+  plugins.add(
+    $(<h1>Hello!</h1>)
+  )
+}
+
+function create(type: 'header' | 'counter') {
+  switch (type) {
+    case 'header':
+      return create_header()
+    case 'counter':
+      return create_counter()
+  }
+}
+
+function oninput(event: Event) {
+  const target = event.target as HTMLSelectElement
+
+  type = target.value as 'header' | 'counter'
+}
+
+function onclick() {
+  create(type)
 
   $self()
 }
 
 $(
   <div>
-    <button onclick={oninput}>Add</button>
+    <select oninput={oninput}>
+      <option value="header">Header</option>
+      <option value="counter">Counter</option>
+    </select>
+    <button onclick={onclick}>
+      Add
+    </button>
     <div>
       <for select={plugins}>
         <mount it={$it} />

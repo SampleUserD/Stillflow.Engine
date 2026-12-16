@@ -15,7 +15,8 @@ import type {
   SubProgram,
   SubProgramLocal,
   ExprId,
-  UnmountOp
+  UnmountOp,
+  LoweredHoisting
 } from './types'
 
 export interface RegisteredExpression {
@@ -26,6 +27,8 @@ export interface RegisteredExpression {
 export class SubProgramBuilder {
   private readonly root_regs: number[] = []
   private readonly locals: SubProgramLocal[] = []
+  private readonly hoisted: LoweredHoisting[] = []
+
   private readonly mount: MountOp[] = []
   private readonly patch: PatchOp[] = []
   private readonly unmount: UnmountOp[] = []
@@ -47,6 +50,10 @@ export class SubProgramBuilder {
 
   public alloc_reg(): number {
     return this.next_reg++
+  }
+
+  public add_hoisted(bindings: LoweredHoisting[]) {
+    this.hoisted.push(...bindings)
   }
 
   public add_root_reg(reg: number): void {
@@ -116,6 +123,7 @@ export class SubProgramBuilder {
       param_names: this.param_names,
       id: this.id,
       kind: this.kind,
+      hoisted: this.hoisted,
       parent_id: this.parent_id,
       register_count: this.next_reg,
       root_regs: this.root_regs,

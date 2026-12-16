@@ -83,8 +83,22 @@ const mount_clone: Step<MountOp, string[], CodegenStepCtx> = pipe(
 const mount_child_at: Step<MountOp, string[], CodegenStepCtx> = pipe(
   guard((op): op is Extract<MountOp, { op: 'CHILD_AT' }> => op.op === 'CHILD_AT'),
   (op, ctx) => {
-    const chain = op.index_path
-      .map((idx) => `.firstChild${'.nextSibling'.repeat(idx)}`)
+    const chain = op.steps
+      .map((s) => {
+        if (s.direction === 'first') {
+          return `.firstChild${'.nextSibling'.repeat(s.count)}`
+        }
+
+        if (s.direction === 'last') {
+          return `.lastChild${'.previousSibling'.repeat(s.count)}`
+        }
+
+        if (s.direction === 'next') {
+          return '.nextSibling'.repeat(s.count)
+        }
+
+        return '.previousSibling'.repeat(s.count)
+      })
       .join(String())
 
     return [`${ctx.indent}const ${reg(op.dst)} = ${reg(op.src)}${chain};`]
@@ -117,11 +131,17 @@ const mount_texts_and_anchor: Step<MountOp, string[], CodegenStepCtx> = (op, ctx
       return [`${ctx.indent}${reg(op.target)}.data = ${ctx.expr(op.expr_id)};`]
     case 'BIND_EVENT':
       if (op.list_prop) {
-        return [`${ctx.indent}${ctx.helper('__delegate_list')}(${reg(op.target)}, ${JSON.stringify(op.event_name)}, ${JSON.stringify(op.list_prop)});`]
+        return [
+          op.payload_expr_id !== undefined ? `${ctx.indent}${reg(op.target)}.${op.list_prop}_argument = ${ctx.expr(op.payload_expr_id)};` : String(),
+          `${ctx.indent}${ctx.helper('__delegate_list')}(${reg(op.target)}, ${JSON.stringify(op.event_name)}, ${JSON.stringify(op.list_prop)});`
+        ]
       }
 
       if (op.delegated) {
-        return [`${ctx.indent}${ctx.helper('__delegate')}(${reg(op.target)}, ${JSON.stringify(op.event_name)}, ${ctx.expr(op.handler_expr_id)});`]
+        return [
+          op.payload_expr_id !== undefined ? `${ctx.indent}${reg(op.target)}.__sf_${op.event_name}_argument = ${ctx.expr(op.payload_expr_id)};` : String(),
+          `${ctx.indent}${ctx.helper('__delegate')}(${reg(op.target)}, ${JSON.stringify(op.event_name)}, ${ctx.expr(op.handler_expr_id)});`
+        ]
       }
 
       return [`${ctx.indent}${reg(op.target)}.addEventListener(${JSON.stringify(op.event_name)}, ${ctx.expr(op.handler_expr_id)});`]
@@ -303,6 +323,7 @@ function emit_soa_driver_fn(sp: SubProgram, ctx: Omit<CodegenStepCtx, 'sp'>): st
   ]
 
   list_events.forEach(ev => {
+    lines.push(ev.payload_expr_id !== undefined ? `${ctx.indent}${reg(ev.target_reg)}.${ev.prop_name}_argument = ${ctx.expr(ev.payload_expr_id)};` : String())
     lines.push(`${step_ctx.indent}${reg(ev.target_reg)}.${ev.prop_name} = ${ctx.expr(ev.handler_expr_id)};`)
   })
 
@@ -376,6 +397,10 @@ function emit_subprogram_fn(sp: SubProgram, ctx: Omit<CodegenStepCtx, 'sp'>, is_
 
   if (!is_entry) {
     lines.push(`${ctx.indent}const ${sp_fn(ctx.uid, sp.id)} = ($parent, $before = null${extra_parameters}) => {`)
+  }
+
+  for (const hoisted of sp.hoisted) {
+    lines.push(`${inner_indent}const ${hoisted.name} = ${ctx.expr(hoisted.initializer)};`)
   }
 
   // 1. Вложенные подпрограммы, принадлежащие этой subprogram
