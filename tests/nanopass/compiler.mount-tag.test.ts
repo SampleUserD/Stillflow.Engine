@@ -4,7 +4,7 @@ import generate from "@babel/generator"
 import { JSDOM } from "jsdom"
 
 import { collect_file_components } from "../../src/stillflow-plugins/plugin.module.collect-components"
-import { new_target_dom } from "../../src/stillflow-new-compiler/vm-targets/dom.target"
+import { new_target_dom } from "../../src/stillflow-new-compiler/dom.target"
 import { __mount_if, __patch_if, __mount_if_exclusive, __patch_if_exclusive } from "../../src/stillflow-runtime/blocks/sync-if"
 
 function compileSnippet(source: string) {

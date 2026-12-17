@@ -21,9 +21,11 @@ import {
   iterate,
   Phase03Context,
   MountCall,
-  DesugaredEvent
+  DesugaredEvent,
+  TargetBoundary
 } from '@/stillflow-new-compiler/00-00-shared'
 import { HelperEntry, LexicalScope } from '@/stillflow-new-compiler/vm-abstracts/vm.target'
+import { Options } from '@/stillflow-new-compiler/vm-abstracts'
 
 const is_static_text = (node: DesugaringNode): node is StaticText => node.kind === 'static-text'
 const is_dynamic_text = (node: DesugaringNode): node is DynamicText => node.kind === 'dynamic-text'
@@ -35,6 +37,7 @@ const is_branch_block = (node: DesugaringNode): node is BranchBlock => node.kind
 const is_local_scope = (node: DesugaringNode): node is LocalScope => node.kind === 'local-scope'
 const is_subroutine_call = (node: DesugaringNode): node is SubroutineCall => node.kind === 'subroutine-call'
 const is_mount_call = (node: DesugaringNode): node is MountCall => node.kind === 'mount-call'
+const is_target_boundary = (node: DesugaringNode): node is TargetBoundary => node.kind === 'target-boundary'
 
 export function substitute_babel_expression(expression: types.Expression, substitutions: ReadonlyMap<string, HIRNode>, context: Phase0301Context, { scope, seen }: { scope: LexicalScope | null, seen: ReadonlySet<types.Node> } = { scope: null, seen: new Set() }): types.Expression {
   const resolve_id = (id: types.Identifier): types.Expression => {
@@ -405,6 +408,17 @@ const inline_mount_call: Step<DesugaringNode, MountCall, Phase0301Context> = pip
   })
 )
 
+const inline_target_boundary: Step<DesugaringNode, DesugaringNode, Phase0301Context> = pipe(
+  guard(is_target_boundary),
+  (node, context) => {
+    return {
+      ...node,
+      body: node.body.map(node => inline_single(node, context)),
+      context_expression: node.context_expression === undefined ? undefined : resolve_expression_node(node.context_expression, context)
+    }
+  }
+)
+
 const inline_single: Step<DesugaringNode, DesugaringNode, Phase0301Context> = choice(
   inline_static_text,
   choice(
@@ -422,8 +436,11 @@ const inline_single: Step<DesugaringNode, DesugaringNode, Phase0301Context> = ch
               choice(
                 inline_local_scope,
                 choice(
-                  inline_mount_call,
-                  inline_subroutine_call
+                  inline_target_boundary,
+                  choice(
+                    inline_mount_call,
+                    inline_subroutine_call
+                  )
                 )
               )
             )

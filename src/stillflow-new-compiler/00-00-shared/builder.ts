@@ -38,6 +38,8 @@ export class SubProgramBuilder {
   private soa_meta?: Record<string, any>
   private next_reg = 0
 
+  private target_id?: string
+
   constructor(
     public readonly id: number,
     public readonly kind: SubProgram['kind'],
@@ -70,6 +72,10 @@ export class SubProgramBuilder {
 
   public set_soa_meta(meta: Readonly<Record<string, any>>): void {
     this.soa_meta = meta
+  }
+
+  public set_target_id(id: string): void {
+    this.target_id = id
   }
 
   public emit_mount(op: MountOp): void {
@@ -120,6 +126,7 @@ export class SubProgramBuilder {
   public snapshot(): SubProgram {
     return {
       soa_meta: this.soa_meta,
+      target_id: this.target_id,
       param_names: this.param_names,
       id: this.id,
       kind: this.kind,

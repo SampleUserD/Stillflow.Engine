@@ -40,6 +40,12 @@ export function compile_from(root: types.Node, counter: { uid: number }, { optio
         helpers: components.local_helpers,
         components: components.locals,
         imports,
+        targets: options.targets,
+        append_module: (statements: types.Statement[]) => {
+          if (statements.length > 0) {
+            program_path.unshiftContainer('body', statements)
+          }
+        },
         compile: (root: types.Node) => compile_from(root, counter, { options, filename, components, program_path, imports }),
         uid: counter.uid++
       })

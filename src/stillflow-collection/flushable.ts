@@ -2,7 +2,7 @@ import { Delta, clear_delta } from "./abstract/collection.delta.js"
 import { GleeCollection } from "@/stillflow-collection/abstract/collection.glee.js"
 import { Flusher } from "@/stillflow-collection/abstract/collection.flusher.js"
 import { as_logical, as_physical } from "@/stillflow-collection/index.js"
-import { FenwickCollection } from "@/stillflow-collection/fenwick.js"
+import { FenwickCollection } from "@/stillflow-collection/os-fenwick.js"
 import { ArrayCollection } from "@/stillflow-collection/array.js"
 
 export class FlushableCollection<T> implements Flusher<T> {

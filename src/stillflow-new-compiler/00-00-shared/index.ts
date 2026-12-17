@@ -1,5 +1,6 @@
 import { ProgramBuilder, SubProgramBuilder } from '@/stillflow-new-compiler/00-00-shared/builder'
 import type { RegId } from '@/stillflow-new-compiler/00-00-shared/types'
+import { Options } from '@/stillflow-new-compiler/vm-abstracts'
 import type { ComponentEntry, HelperEntry, LexicalScope } from '@/stillflow-new-compiler/vm-abstracts/vm.target'
 import type { types } from '@babel/core'
 
@@ -69,6 +70,7 @@ export type Semantics =
   }
   | { readonly kind: 'component-call', readonly name: string, readonly attributes: readonly Attribute[] }
   | { readonly kind: 'mount-call', readonly value: RawExpressionNode }
+  | { readonly kind: 'target-boundary', readonly target_id: string, readonly context_expression?: RawExpressionNode }
 
 export class SemanticScope {
   public constructor(
@@ -223,6 +225,12 @@ export interface NodeVerdict {
   readonly dirty_mask: number
 }
 
+export interface SoAMaskAnalysis {
+  readonly item_trie: BitmaskTrie
+  readonly item_masks: Readonly<Record<string, number>>
+  readonly expr_masks: ReadonlyMap<NodeId, number>
+}
+
 // [03-00-DESUGARING]
 
 export interface Hoisting {
@@ -298,6 +306,13 @@ export interface SubroutineCall extends BasicNode<'subroutine-call'> {
   readonly arguments: Readonly<Record<string, HIRNode>>
 }
 
+export interface TargetBoundary extends BasicNode<'target-boundary'> {
+  readonly target_id: string
+  readonly dirty_mask: number
+  readonly body: readonly DesugaringNode[]
+  readonly context_expression?: RawExpressionNode
+}
+
 export type DesugaringNode =
   | StaticElement
   | DynamicElement
@@ -310,6 +325,7 @@ export type DesugaringNode =
   | SubroutineCall
   | MountCall
   | HoistingScope
+  | TargetBoundary
 
 // [04-00-lowering]
 
@@ -325,6 +341,7 @@ export interface CompilationTables {
   readonly lexical_scope: LexicalScope | null
   readonly component_scopes: Map<string, LexicalScope>
   readonly component_defs: Map<string, ComponentEntry>
+  readonly soa_masks: ReadonlyMap<NodeId, SoAMaskAnalysis>
   readonly scope_keys: Map<LexicalScope, string>
 }
 

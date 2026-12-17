@@ -285,6 +285,29 @@ const desugar_component_call: Step<HIRNode, SubroutineCall, Phase03Context> = pi
   }
 )
 
+const desugar_target_boundary: Step<HIRNode, DesugaringNode, Phase03Context> = pipe(
+  guard(is_element),
+  (node, context) => {
+    const semantics = get_semantics(node, context)
+
+    if (semantics.kind !== 'target-boundary') {
+      return null
+    }
+
+    const verdict = get_verdicts(node, context)
+    const body = context.visit_many(node.children, context)
+
+    return {
+      id: node.id,
+      kind: 'target-boundary',
+      target_id: semantics.target_id,
+      dirty_mask: verdict.dirty_mask,
+      context_expression: semantics.context_expression,
+      body,
+    }
+  }
+)
+
 const desugar_single: Step<HIRNode, DesugaringNode, Phase03Context> = choice(
   desugar_static_text,
   choice(
@@ -298,8 +321,11 @@ const desugar_single: Step<HIRNode, DesugaringNode, Phase03Context> = choice(
           choice(
             desugar_mount_call,
             choice(
-              desugar_component_call,
-              desugar_native_element
+              desugar_target_boundary,
+              choice(
+                desugar_component_call,
+                desugar_native_element
+              )
             )
           )
         )

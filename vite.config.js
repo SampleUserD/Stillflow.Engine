@@ -12,7 +12,7 @@ const imports = has_built_plugin
   ? [(await import(pathToFileURL(plugin_path).href)), (await import(pathToFileURL(vms_path).href))]
   : []
 const plugins = has_built_plugin
-  ? [imports[0].stillflow_plugin({ targets: { 0: imports[1].dom } })]
+  ? [imports[0].stillflow_plugin({ targets: { 0: imports[1].dom, dom: imports[1].dom, canvas: imports[1].canvas } })]
   : []
 
 export default defineConfig(({ mode }) => {

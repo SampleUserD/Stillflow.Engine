@@ -32,7 +32,7 @@ export interface SubProgram {
   readonly param_names: readonly string[]
   readonly id: SubProgramId
   readonly parent_id: SubProgramId | null
-  readonly kind: 'root' | 'for_item' | 'if_branch' | 'component_slot' | 'recursive_component'
+  readonly kind: 'root' | 'for_item' | 'if_branch' | 'component_slot' | 'recursive_component' | 'target_boundary'
   readonly register_count: number
   readonly root_regs: readonly RegId[]
   readonly hoisted: readonly LoweredHoisting[]
@@ -40,6 +40,7 @@ export interface SubProgram {
   readonly mount: readonly MountOp[]
   readonly patch: readonly PatchOp[]
   readonly unmount: readonly UnmountOp[]
+  readonly target_id?: string
   readonly field_masks?: Readonly<Record<string, number>>
   readonly soa_meta?: Record<string, any>
 }
@@ -60,6 +61,7 @@ export type UnmountOp =
   | { readonly op: 'UNMOUNT_CALL'; readonly slot: RegId }
   | { readonly op: 'UNMOUNT_SUB'; readonly slot: RegId }
   | { readonly op: 'CLEAR_FLOW'; readonly mode: 'exclusive' | 'anchored'; readonly anchor: RegId }
+  | { readonly op: 'UNMOUNT_TARGET', readonly slot: RegId }
 
 export type MountOp =
   | { readonly op: 'CREATE_EL', readonly dst: RegId, readonly tag: string }
@@ -98,6 +100,13 @@ export type MountOp =
     readonly branches: readonly { readonly condition_expr_id: ExprId | null, readonly branch_program_id: SubProgramId }[],
   }
   | {
+    readonly op: 'MOUNT_TARGET',
+    readonly anchor: RegId,
+    readonly slot: RegId,
+    readonly subprogram_id: number
+    readonly context_expr_id: ExprId
+  }
+  | {
     readonly op: 'MOUNT_COMPONENT',
     readonly dst: RegId,
     readonly program_id: SubProgramId,
@@ -105,6 +114,14 @@ export type MountOp =
   }
   | { readonly op: 'PATCH_TEXT', readonly target: RegId, readonly expr_id: ExprId }
   | { readonly op: 'INSERT_ROOT', readonly parent: RegId, readonly instruction_register: RegId }
+  | {
+    readonly op: 'CANVAS_RECT'
+    readonly x: number
+    readonly y: number
+    readonly width: number
+    readonly height: number
+    readonly fill: number
+  }
 
 export type PatchOp =
   | { readonly op: 'GUARD_DIRTY', readonly mask: number, readonly skip_count: number }
@@ -115,3 +132,12 @@ export type PatchOp =
   | { readonly op: 'PATCH_COMPONENT', readonly instruction_register: RegId, readonly program_id: SubProgramId, readonly props_expr_id: ExprId }
   | { readonly op: 'PATCH_SPREAD', readonly target: number, readonly expr_id: number }
   | { readonly op: 'PATCH_MOUNT', readonly slot: RegId, readonly anchor: RegId, readonly factory_expr_id: ExprId }
+  | { readonly op: 'PATCH_TARGET', readonly slot: RegId }
+  | {
+    readonly op: 'PATCH_CANVAS_RECT'
+    readonly x: number
+    readonly y: number
+    readonly width: number
+    readonly height: number
+    readonly fill: number
+  }

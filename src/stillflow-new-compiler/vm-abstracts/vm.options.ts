@@ -1,5 +1,5 @@
 import { VMTarget } from "./vm.target"
 
 export interface VMStillflowOptions {
-  targets: Record<number, VMTarget>
+  targets: Record<number | string, VMTarget>
 }

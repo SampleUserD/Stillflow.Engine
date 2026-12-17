@@ -24,6 +24,7 @@ export const is_branch_tail = (node: ElementNode): node is ElementNode => node.t
 export const is_let = (node: ElementNode): node is ElementNode => node.tag === 'let'
 export const is_mount_call = (node: ElementNode): node is ElementNode => node.tag === 'mount'
 export const is_component_call = (node: ElementNode): node is ElementNode => /^[A-Z]/.test(node.tag)
+export const is_target_boundary = (node: ElementNode): node is ElementNode => node.tag === 'target'
 
 function resolve_component_name(tag: string, scope: LexicalScope | null, scope_keys: ReadonlyMap<LexicalScope, string>): string {
   for (let current = scope; current; current = current.parent) {
@@ -198,6 +199,45 @@ const classify_native_element: Step<HIRNode, HIRNode, Phase0200Context> = pipe(
   }
 )
 
+const classify_target_boundary: Step<HIRNode, HIRNode, Phase0200Context> = pipe(
+  guard(is_element),
+  pipe(
+    guard(is_target_boundary),
+    (node, context) => {
+      context.scopes.set(node.id, context.scope)
+
+      const id_attribute = node.attributes.find((attribute) => attribute.name === 'id')
+      const context_attribute = node.attributes.find((attr) => attr.name === 'context')
+
+      if (id_attribute === undefined || id_attribute.kind !== 'named' || id_attribute.value.kind !== 'text') {
+        throw new Error(`[Semantics] <target> requires a static string 'id' attribute (e.g. <target id="ssr">)`)
+      }
+
+      let context_expression: RawExpressionNode | undefined
+
+      if (context_attribute !== undefined) {
+        if (context_attribute.kind !== 'named' || context_attribute.value.kind !== 'expression') {
+          throw new Error(`[Semantics] <target> 'context' attribute must be an expression`)
+        }
+
+        context.visit_single(context_attribute.value, context)
+
+        context_expression = context_attribute.value
+      }
+
+      context.semantics.set(node.id, {
+        kind: 'target-boundary',
+        target_id: id_attribute.value.text,
+        context_expression
+      })
+
+      context.visit_many(node.children, context)
+
+      return node
+    }
+  )
+)
+
 export const classify = choice(
   classify_loop,
   choice(
@@ -207,8 +247,11 @@ export const classify = choice(
       choice(
         classify_mount_call,
         choice(
-          classify_native_element,
-          classify_leaf
+          classify_target_boundary,
+          choice(
+            classify_native_element,
+            classify_leaf
+          )
         )
       )
     )

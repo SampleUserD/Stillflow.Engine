@@ -129,6 +129,13 @@ export const hoist_pure_closures: Step<DesugaringNode, DesugaringNode, Phase03Co
       }
     }
 
+    if (node.kind === 'target-boundary') {
+      return {
+        ...node,
+        body: node.body.map(child => visit(child, variables, hoisted_out))
+      }
+    }
+
     return node
   }
 
