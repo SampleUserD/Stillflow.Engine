@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { FenwickCollection } from '@/stillflow-collection/fenwick'
+import { FenwickCollection } from '@/stillflow-collection/os-fenwick'
 import { as_physical } from '@/stillflow-collection/abstract/collection.index'
 
 describe('FenwickCollection.for_each', () => {
