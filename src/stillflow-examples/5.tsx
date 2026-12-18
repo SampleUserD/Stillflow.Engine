@@ -4,11 +4,15 @@ const plugins = collections.Flushable.fenwick<any>(16)
 
 let value = 0
 
-plugins.add({ node: $(<div>Hello 0!</div>), condition: (value: number) => value > 0 })
-plugins.add({ node: $(<div>Hello 1!</div>), condition: (value: number) => value < 0 })
-plugins.add({ node: $(<div>Hello 2!</div>), condition: (value: number) => value === 0 })
-plugins.add({ node: $(<div>Hello 3!</div>), condition: () => false })
-plugins.add({ node: $(<div>Hello 4!</div>), condition: () => false })
+function add(title: number) {
+  return $(<div>Hello {title}!</div>)
+}
+
+plugins.add({ node: add(0), condition: (value: number) => value > 0 })
+plugins.add({ node: add(1), condition: (value: number) => value < 0 })
+plugins.add({ node: add(2), condition: (value: number) => value === 0 })
+plugins.add({ node: add(3), condition: () => false })
+plugins.add({ node: add(4), condition: () => false })
 
 function PluginView() {
   function oninput(event: Event) {

@@ -1,4 +1,3 @@
-import type { DesugaringNode } from "@/stillflow-new-compiler/00-00-shared"
 import type { VMStillflowOptions } from "@/stillflow-new-compiler/vm-abstracts/vm.options"
 import type { Scope, types } from "@babel/core"
 

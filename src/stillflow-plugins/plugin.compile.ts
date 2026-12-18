@@ -2,6 +2,73 @@ import { NodePath, traverse, types } from "@babel/core"
 import { collect_file_components } from "@/stillflow-plugins/plugin.module.collect-components"
 import { CORE_TARGET_ID } from "@/stillflow-new-compiler/vm-abstracts/vm.instruction"
 import { Options } from "@/stillflow-new-compiler/vm-abstracts"
+import { HelperEntry, LexicalScope } from "@/stillflow-new-compiler/vm-abstracts/vm.target"
+
+function create_helper_entry(fn_node: types.FunctionExpression | types.ArrowFunctionExpression, lexical_scope: LexicalScope, filename: string): HelperEntry {
+  const param_ids = fn_node.params.map((p, idx) =>
+    types.isIdentifier(p) ? p.name : `__arg_${idx}`
+  )
+
+  return {
+    kind: 'function',
+    node: fn_node,
+    body: fn_node.body,
+    parameters: { ids: param_ids, defaults: {} },
+    filename,
+    scope: null,
+    lexical_scope,
+  }
+}
+
+function build_local_lexical_scope(jsx_path: NodePath, root_scope: LexicalScope, filename: string): LexicalScope {
+  const blocks: types.BlockStatement[] = []
+
+  for (let curr: NodePath | null = jsx_path.parentPath; curr; curr = curr.parentPath) {
+    if (types.isBlockStatement(curr.node)) {
+      blocks.push(curr.node)
+    }
+  }
+
+  if (blocks.length === 0) {
+    return root_scope
+  }
+
+  let current_scope = root_scope
+
+  for (let i = blocks.length - 1; i >= 0; i--) {
+    const block = blocks[i]
+    const helpers = new Map<string, HelperEntry>()
+    const block_scope: LexicalScope = {
+      parent: current_scope,
+      helpers,
+      components: new Map(),
+    }
+
+    for (const stmt of block.body) {
+      if (types.isFunctionDeclaration(stmt) && stmt.id) {
+        const expr = types.functionExpression(stmt.id, stmt.params, stmt.body, stmt.generator, stmt.async)
+
+        helpers.set(stmt.id.name, create_helper_entry(expr, block_scope, filename))
+      } else if (types.isVariableDeclaration(stmt)) {
+        for (const decl of stmt.declarations) {
+          if (
+            types.isIdentifier(decl.id) &&
+            decl.init &&
+            (types.isArrowFunctionExpression(decl.init) || types.isFunctionExpression(decl.init))
+          ) {
+            helpers.set(decl.id.name, create_helper_entry(decl.init, block_scope, filename))
+          }
+        }
+      }
+    }
+
+    if (helpers.size > 0) {
+      current_scope = block_scope
+    }
+  }
+
+  return current_scope
+}
 
 export function compile_from(root: types.Node, counter: { uid: number }, { options, filename, components, program_path, imports, is_root }: { options: Options, filename: string, components: ReturnType<typeof collect_file_components>, program_path: NodePath<types.Program>, imports: Set<string>, is_root: boolean }) {
   const paths: NodePath<types.JSXElement>[] = []
@@ -56,11 +123,12 @@ export function compile_from(root: types.Node, counter: { uid: number }, { optio
       const call_path = jsx_path.parentPath
 
       const is_top_level_root = is_root && call_path.getFunctionParent() === null
+      const local_scope = build_local_lexical_scope(jsx_path, components.root_scope, filename)
 
       const program = options.targets[CORE_TARGET_ID].main(jsx_path.node, {
-        scope: components.root_scope,
-        helpers: components.local_helpers,
-        components: components.locals,
+        scope: local_scope,
+        helpers: local_scope.helpers,
+        components: local_scope.components,
         imports,
         targets: options.targets,
         append_module: (statements: types.Statement[]) => {

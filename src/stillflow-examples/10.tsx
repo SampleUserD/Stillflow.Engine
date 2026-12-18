@@ -149,6 +149,11 @@ const make_todo_block = (uid: number, initial_text: string, initial_done: boolea
     return el
   })
 
+  function toggle() {
+    done = !done
+    $self()
+  }
+
   return {
     uid,
     kind: "todo",
@@ -156,7 +161,7 @@ const make_todo_block = (uid: number, initial_text: string, initial_done: boolea
     snapshot: () => ({ kind: "todo", text, done }),
     mount: $(
       <div class={done ? "sf-block sf-todo is-done" : "sf-block sf-todo"}>
-        <input type="checkbox" checked={done} onchange={() => { done = !done; $self(); }} />
+        <input type="checkbox" checked={done} onchange={toggle} />
         <mount it={span_ref} />
         <div class="sf-actions">
           <button onclick={move_up} title="Вверх">↑</button>
