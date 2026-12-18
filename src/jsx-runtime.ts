@@ -55,7 +55,7 @@ declare global {
       else: {},
       let: Record<string, any>,
       mount: {
-        it: (root: HTMLElement) => void
+        it: ((root: HTMLElement) => void) | ((root: HTMLElement) => () => void)
       },
       target: {
         id: string,

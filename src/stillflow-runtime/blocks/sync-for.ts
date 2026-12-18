@@ -65,6 +65,14 @@ function sync_for<T>(
     delta.swaps.forEach((j, i) => adapter!.swap_items(parent, i, j));
   }
 
+  if (delta.insert_ids.length > 0) {
+    for (let k = 0; k < delta.insert_ids.length; k++) {
+      const idx = delta.insert_ids[k];
+      const key = delta.insert_keys?.[k] ?? idx;
+      adapter.insert_item(parent, before, idx, delta.insert_items[k], key);
+    }
+  }
+
   if (delta.update_ids.length > 0) {
     if (adapter.patch_updates) {
       adapter.patch_updates(delta.update_ids, delta.update_keys, delta.update_items);

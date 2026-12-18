@@ -4,11 +4,15 @@ import { Flusher } from "@/stillflow-collection/abstract/collection.flusher.js"
 import { as_logical, as_physical } from "@/stillflow-collection/index.js"
 import { FenwickCollection } from "@/stillflow-collection/os-fenwick.js"
 import { ArrayCollection } from "@/stillflow-collection/array.js"
+import { LogicalIndex } from "@/stillflow-collection/abstract/collection.index.js"
 
 export class FlushableCollection<T> implements Flusher<T> {
   private _front: Delta<T> = {
     addes: 0,
     swaps: new Map(),
+    insert_ids: [],
+    insert_items: [],
+    insert_keys: [],
     update_keys: [],
     update_ids: [],
     update_items: [],
@@ -20,12 +24,21 @@ export class FlushableCollection<T> implements Flusher<T> {
   private _back: Delta<T> = {
     addes: 0,
     swaps: new Map(),
+    insert_ids: [],
+    insert_items: [],
+    insert_keys: [],
     update_keys: [],
     update_ids: [],
     update_items: [],
     removes: new Set(),
     replaces: false,
     clears: false
+  }
+
+  private push_logical_update(logical_idx: LogicalIndex, key: string): void {
+    this._front.update_ids.push(logical_idx)
+    this._front.update_keys.push(key)
+    this._front.update_items.push(this._base.at(logical_idx))
   }
 
   public constructor(private _base: GleeCollection<T>) { }
@@ -41,9 +54,11 @@ export class FlushableCollection<T> implements Flusher<T> {
   }
 
   public set(index: number, value: T): void {
-    this._base.set(as_logical(index), value)
+    const logical = as_logical(index)
 
-    this.touch(index)
+    this._base.set(logical, value)
+
+    this.push_logical_update(logical, '')
   }
 
   public swap(i: number, j: number): void {
@@ -59,23 +74,28 @@ export class FlushableCollection<T> implements Flusher<T> {
   }
 
   public mutate(index: number, mutator: (value: T) => void): void {
-    this._base.mutate(as_logical(index), mutator)
+    const logical = as_logical(index)
 
-    this.touch(index)
+    this._base.mutate(logical, mutator)
+
+    this.push_logical_update(logical, '')
   }
 
   public mutate_field<K extends keyof T & string>(index: number, key: K, mutator: (value: T[K]) => T[K]): void {
     const value = this.at(index)
+    const logical = as_logical(index)
 
-    this._base.mutate_field(as_logical(index), key, mutator(value[key]))
+    this._base.mutate_field(logical, key, mutator(value[key]))
 
-    this.touch_field(index, key)
+    this.push_logical_update(logical, key)
   }
 
   public direct_mutate_field<K extends keyof T & string>(index: number, key: K, value: T[K]): void {
-    this._base.mutate_field(as_logical(index), key, value)
+    const logical = as_logical(index)
 
-    this.touch_field(index, key)
+    this._base.mutate_field(logical, key, value)
+
+    this.push_logical_update(logical, key)
   }
 
   public shrink(): void {
@@ -110,8 +130,10 @@ export class FlushableCollection<T> implements Flusher<T> {
    * @param id Original physical index captured when the row was created
    */
   public drop(id: number): void {
+    const logical = this._base.$to_logical(as_physical(id))
+
     this._base.$remove(as_physical(id))
-    this._front.removes.add(this._base.$to_logical(as_physical(id)))
+    this._front.removes.add(logical)
   }
 
   /**
@@ -123,6 +145,14 @@ export class FlushableCollection<T> implements Flusher<T> {
     this._base.remove(as_logical(id))
 
     this._front.removes.add(as_logical(id))
+  }
+
+  public insert(id: number, item: T): void {
+    this._base.insert(as_logical(id), item)
+
+    this._front.insert_keys.push(this._base.$to_physical(as_logical(id)))
+    this._front.insert_ids.push(as_logical(id))
+    this._front.insert_items.push(item)
   }
 
   public remove_range(left: number, right: number): void {

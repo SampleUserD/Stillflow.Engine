@@ -67,6 +67,18 @@ function emit_soa_driver(sp: SubProgram, ctx: Omit<CodegenStepCtx, 'sp'>): boole
     }
   }
 
+  const emit_init_item = (method: CodeEmitter) => {
+    ctx.emit_mount_list(sp.mount, { ...ctx, sp, emitter: method })
+
+    for (const event of list_events) {
+      if (event.payload_expr_id !== undefined) {
+        method.line(`${reg(event.target_reg)}.${event.prop_name}_argument = ${ctx.expr(event.payload_expr_id)};`)
+      }
+
+      method.line(`${reg(event.target_reg)}.${event.prop_name} = ${ctx.expr(event.handler_expr_id)};`)
+    }
+  }
+
   ctx.emitter.block(`const ${sp_fn(ctx.uid, sp.id)} = (() =>`, (emitter) => {
     emitter.declaration('const', [
       ['__roots', '[]'],
@@ -98,6 +110,17 @@ function emit_soa_driver(sp: SubProgram, ctx: Omit<CodegenStepCtx, 'sp'>): boole
           columns.forEach((col, idx) => {
             method.guarded_if('_dirty', col.dirty_mask ?? -1, (branch) => emit_column_update(branch, col, idx))
           })
+        })
+        .method('insert', ['$i', '$it', '$index = $i'], (method) => {
+          emit_init_item(method)
+
+          method.line(`__roots.splice($i, 0, ${reg(root_reg)});`)
+
+          for (const { r, i } of non_root_cols) {
+            method.line(`_c${i}.splice($i, 0, ${reg(r)});`)
+          }
+
+          method.line(`return ${reg(root_reg)};`)
         })
         .method('swap', ['i', 'j'], (m) => {
           m.declaration('let', [['t']])

@@ -1,7 +1,7 @@
 export type EntryPoint = (root: HTMLElement) => void
 
-export function $(_: any): EntryPoint {
-  return () => { }
+export function $(_: any): (root: HTMLElement) => () => void {
+  return () => () => { }
 }
 
 export const $parent: Element = {} as Element

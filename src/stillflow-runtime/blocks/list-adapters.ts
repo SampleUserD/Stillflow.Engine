@@ -16,6 +16,7 @@ export interface SoaListDriver<T> {
   readonly __soa: true;
   readonly __roots: Node[];
   readonly __masks: Record<string, number>;
+  insert(index: number, item: T, key?: number): Node
   create(item: T, index: number): Node;
   patch(index: number, dirty: number, item: T): void;
   patch_range(items: T[], dirty: number, start: number, end: number): void
@@ -31,6 +32,7 @@ export interface ListStorageAdapter<T> {
   patch_at(index: number, key: string, item: T): void;
   patch_updates?(ids: readonly number[], keys: readonly string[], items: readonly T[]): void;
   swap_items(parent: Node, i: number, j: number): void;
+  insert_item(parent: Element, before: Node | null, index: number, item: T, key: number): void
   remove_indices(parent: Node, removes: ReadonlySet<number>): void;
   clear_all(parent: Element, exclusive: boolean): void;
   patch_all?(dirty: number): void;
@@ -55,6 +57,13 @@ class SoaListAdapter<T> implements ListStorageAdapter<T> {
   patch_at(index: number, key: string, item: T): void {
     const mask = key ? (this.driver.__masks[key] ?? 0x7fffffff) : 0x7fffffff;
     this.driver.patch(index, mask, item);
+  }
+
+  insert_item(parent: Element, before: Node | null, index: number, item: T, key: number): void {
+    // Берём опорный DOM-узел ДО вызова factory.insert, пока __roots[index] не сдвинулся
+    const ref_node = this.driver.__roots[index] ?? before
+    const node = this.driver.insert(index, item, key)
+    parent.insertBefore(node, ref_node)
   }
 
   patch_updates(ids: readonly number[], keys: readonly string[], items: readonly T[]): void {
@@ -155,6 +164,13 @@ class AosListAdapter<T> implements ListStorageAdapter<T> {
     const { first, patch } = this.spawn(target, before, item, index);
     this.first_nodes.push(first);
     this.patches.push(patch);
+  }
+
+  insert_item(parent: Element, before: Node | null, index: number, item: T, key: number): void {
+    const ref_node = this.first_nodes[index] ?? before;
+    const { first, patch } = this.spawn(parent, ref_node, item, key);
+    this.first_nodes.splice(index, 0, first);
+    this.patches.splice(index, 0, patch);
   }
 
   patch_at(index: number, key: string, item: T): void {
