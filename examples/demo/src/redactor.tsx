@@ -11,10 +11,7 @@ import {
   undo_last,
 } from './wysiwyg/store'
 
-
 function EditorApp(store: EditorStore) {
-  store.update = () => $root()
-
   const add_heading = () => {
     insert_after_uid(store, -1, { kind: 'heading', text: 'Новый заголовок' })
     $root()
@@ -55,7 +52,7 @@ function EditorApp(store: EditorStore) {
     $root()
   }
 
-  return $(
+  return (
     <div class="sf-editor">
       <div class="sf-toolbar">
         <button onclick={add_heading}>+ Заголовок</button>
@@ -80,4 +77,6 @@ function EditorApp(store: EditorStore) {
 const main_store = create_editor_store(default_block_factory)
 init_document(main_store)
 
-$(<mount it={EditorApp(main_store)} />)(document.body)
+$(<EditorApp store={main_store} />)(document.body)
+
+main_store.update = () => $root()

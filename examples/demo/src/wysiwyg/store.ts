@@ -28,8 +28,6 @@ export function build_block(store: EditorStore, data: SerializedBlock): EditorBl
 }
 
 export function find_logical_index(store: EditorStore, uid: number): number {
-  if (!store.registry.has(uid)) return -1
-
   let found = -1
   store.blocks.for_each((b, logical_idx) => {
     if (b.uid === uid) found = logical_idx

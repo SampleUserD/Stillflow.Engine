@@ -55,7 +55,7 @@ export function substitute_babel_expression(expression: types.Expression, substi
     const helper = lookup_helper(id.name, scope)
 
     if (helper && !seen.has(helper.node)) {
-      return expand_helper(helper, seen, context)
+      return expand_helper(helper, substitutions, seen, context)
     }
 
     return id
@@ -112,18 +112,24 @@ function lookup_helper(name: string, scope: LexicalScope | null): HelperEntry | 
   }
 }
 
-function expand_helper(entry: HelperEntry, seen: ReadonlySet<types.Node>, context: Phase0301Context): types.Expression {
-  const cached = EXPANDED_CACHE.get(entry.node)
+function expand_helper(entry: HelperEntry, substitutions: ReadonlyMap<string, HIRNode>, seen: ReadonlySet<types.Node>, context: Phase0301Context): types.Expression {
+  const can_cache = substitutions.size === 0
 
-  if (cached) {
-    return types.cloneNode(cached, true)
+  if (can_cache) {
+    const cached = EXPANDED_CACHE.get(entry.node)
+
+    if (cached) {
+      return types.cloneNode(cached, true)
+    }
   }
 
   const next_seen = new Set(seen).add(entry.node)
   const cloned_node = types.cloneNode(entry.node, true) as types.FunctionExpression | types.ArrowFunctionExpression
   const opts = { scope: entry.lexical_scope, seen: next_seen }
 
-  EXPANDED_CACHE.set(entry.node, cloned_node)
+  if (can_cache) {
+    EXPANDED_CACHE.set(entry.node, cloned_node)
+  }
 
   try {
     if (types.isBlockStatement(cloned_node.body)) {
@@ -135,7 +141,6 @@ function expand_helper(entry: HelperEntry, seen: ReadonlySet<types.Node>, contex
           const skip =
             ((types.isMemberExpression(node) || types.isOptionalMemberExpression(node)) && key === 'property' && !(node as types.MemberExpression).computed) ||
             (types.isObjectProperty(node) && key === 'key') ||
-            (types.isVariableDeclarator(node) && key === 'id') ||
             (types.isFunction(node) && (key === 'id' || key === 'params'))
 
           if (skip) {
@@ -145,7 +150,7 @@ function expand_helper(entry: HelperEntry, seen: ReadonlySet<types.Node>, contex
           if (Array.isArray(value)) {
             value.forEach((element, idx) => {
               if (element && types.isExpression(element)) {
-                const resolved = substitute_babel_expression(element, new Map(), context, opts)
+                const resolved = substitute_babel_expression(element, substitutions, context, opts)
 
                 if (resolved !== element) {
                   replacements.push(() => { value[idx] = resolved })
@@ -153,7 +158,7 @@ function expand_helper(entry: HelperEntry, seen: ReadonlySet<types.Node>, contex
               }
             })
           } else if (value && types.isExpression(value)) {
-            const resolved = substitute_babel_expression(value, new Map(), context, opts)
+            const resolved = substitute_babel_expression(value, substitutions, context, opts)
 
             if (resolved !== value) {
               replacements.push(() => { (node as any)[key] = resolved })
@@ -173,7 +178,9 @@ function expand_helper(entry: HelperEntry, seen: ReadonlySet<types.Node>, contex
 
     return types.cloneNode(cloned_node, true)
   } catch (error) {
-    EXPANDED_CACHE.delete(entry.node)
+    if (can_cache) {
+      EXPANDED_CACHE.delete(entry.node)
+    }
 
     throw error
   }
