@@ -62,9 +62,15 @@ export class FlushableCollection<T> implements Flusher<T> {
   }
 
   public swap(i: number, j: number): void {
-    this._base.swap(as_logical(i), as_logical(j))
+    const li = as_logical(i)
+    const lj = as_logical(j)
 
-    this._front.swaps.set(this._base.$to_logical(as_physical(i)), this._base.$to_logical(as_physical(j)))
+    this._base.swap(li, lj)
+    this._front.swaps.set(li, lj)
+  }
+
+  public index_of(key: number): number {
+    return this._base.$to_logical(as_physical(key))
   }
 
   public attach(value: T[]): void {
