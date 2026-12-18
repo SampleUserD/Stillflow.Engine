@@ -1,6 +1,5 @@
-import { collections, runtime, serializator } from '@stillflow/engine';
+import { collections, serializator } from '@stillflow/engine';
 
-const { $, $it, $index } = runtime;
 const { serialize, deserialize } = serializator;
 
 interface Task {
@@ -97,6 +96,9 @@ const update = $(
       </a>
       <a href="./file-system.html" style="color: #2563eb; text-decoration: none; font-weight: 500;">
         File System →
+      </a>
+      <a href="./redactor.html" style="color: #2563eb; text-decoration: none; font-weight: 500;">
+        WYSIWYG-redactor →
       </a>
     </nav>
 

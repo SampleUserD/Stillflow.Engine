@@ -1,4 +1,3 @@
-import { runtime } from "@stillflow/engine"
 import "./kit/styles.css"
 
 import { FileSystemController } from "./kit/state/fs.controller"
@@ -6,7 +5,6 @@ import { ActionButton } from "./kit/ui/index"
 import { FileTreeBranch } from "./kit/components/file-tree"
 import { FileList } from "./kit/components/file-list"
 
-const { $ } = runtime
 const fs = new FileSystemController()
 
 function App() {
@@ -27,6 +25,9 @@ function App() {
         </a>
         <a href="./index.html" style="color: #2563eb; text-decoration: none; font-weight: 500;">
           State & Snapshot Inspector →
+        </a>
+        <a href="./redactor.html" style="color: #2563eb; text-decoration: none; font-weight: 500;">
+          WYSIWYG-redactor →
         </a>
       </nav>
       <header class="toolbar">

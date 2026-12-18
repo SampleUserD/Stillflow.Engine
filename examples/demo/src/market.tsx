@@ -1,7 +1,6 @@
-import { core, collections, operators, runtime } from '@stillflow/engine';
+import { core, collections, operators } from '@stillflow/engine';
 
 const { Stillflow, State } = core;
-const { $, $it } = runtime;
 
 interface Ticker {
   symbol: string;
@@ -119,8 +118,10 @@ const update = $(
       <a href="./file-system.html" style="color: #2563eb; text-decoration: none; font-weight: 500;">
         File System →
       </a>
+      <a href="./redactor.html" style="color: #2563eb; text-decoration: none; font-weight: 500;">
+        WYSIWYG-redactor →
+      </a>
     </nav>
-
 
     <h1 style="margin: 0 0 0.5rem;">Live Market Monitor (200 Tickers @ {app_state.streams} Async Streams)</h1>
     <p style="margin: 0 0 1rem; color: #4b5563; line-height: 1.5;">

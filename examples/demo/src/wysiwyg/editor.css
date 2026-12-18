@@ -1,0 +1,138 @@
+body {
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  background: #f6f7f9;
+  color: #1f2328;
+  margin: 0;
+  padding: 24px;
+}
+
+.sf-editor {
+  max-width: 780px;
+  margin: 0 auto;
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.06);
+  overflow: hidden;
+}
+
+.sf-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px 16px;
+  background: #fafbfc;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.sf-toolbar button {
+  padding: 6px 12px;
+  border: 1px solid #d0d7de;
+  border-radius: 6px;
+  background: #fff;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 500;
+  transition: background 0.12s;
+}
+
+.sf-toolbar button:hover {
+  background: #f3f4f6;
+}
+
+.sf-status {
+  padding: 8px 16px;
+  font-size: 12px;
+  color: #57606a;
+  background: #f0f6fc;
+  border-bottom: 1px solid #d0d7de;
+}
+
+.sf-canvas {
+  padding: 20px 24px 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sf-block {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  transition: background 0.12s;
+}
+
+.sf-block:hover {
+  background: #f8fafc;
+}
+
+.sf-editable {
+  flex: 1;
+  outline: none;
+  margin: 0;
+  min-height: 1.4em;
+  line-height: 1.5;
+}
+
+.sf-heading {
+  font-size: 1.5em;
+  font-weight: 700;
+}
+
+.sf-paragraph {
+  font-size: 15px;
+}
+
+.sf-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13px;
+  background: #f3f4f6;
+  padding: 10px 12px;
+  border-radius: 6px;
+}
+
+.sf-todo.is-done .sf-editable {
+  text-decoration: line-through;
+  opacity: 0.55;
+}
+
+.sf-widget {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  padding: 10px 12px;
+}
+
+.sf-badge {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+.sf-widget-label {
+  flex: 1;
+  font-size: 14px;
+}
+
+.sf-actions {
+  display: flex;
+  gap: 4px;
+  opacity: 0.25;
+  transition: opacity 0.12s;
+}
+
+.sf-block:hover .sf-actions {
+  opacity: 1;
+}
+
+.sf-actions button {
+  border: 1px solid #d0d7de;
+  background: #fff;
+  border-radius: 4px;
+  padding: 2px 6px;
+  cursor: pointer;
+  font-size: 12px;
+}

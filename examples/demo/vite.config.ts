@@ -13,6 +13,7 @@ export default defineConfig({
         fs: fileURLToPath(new URL('./file-system.html', import.meta.url)),
         main: fileURLToPath(new URL('./index.html', import.meta.url)),
         market: fileURLToPath(new URL('./market.html', import.meta.url)),
+        redactor: fileURLToPath(new URL('./redactor.html', import.meta.url))
       },
     },
   },
