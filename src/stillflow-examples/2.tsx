@@ -3,8 +3,6 @@ import { Button } from './helpers/button'
 
 export * from './helpers/button'
 
-const { $ } = runtime
-
 function AnotherView(t: number) {
   let c = 0
 

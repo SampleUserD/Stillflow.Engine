@@ -3,7 +3,7 @@ import { collect_file_components } from "@/stillflow-plugins/plugin.module.colle
 import { CORE_TARGET_ID } from "@/stillflow-new-compiler/vm-abstracts/vm.instruction"
 import { Options } from "@/stillflow-new-compiler/vm-abstracts"
 
-export function compile_from(root: types.Node, counter: { uid: number }, { options, filename, components, program_path, imports }: { options: Options, filename: string, components: ReturnType<typeof collect_file_components>, program_path: NodePath<types.Program>, imports: Set<string> }) {
+export function compile_from(root: types.Node, counter: { uid: number }, { options, filename, components, program_path, imports, is_root }: { options: Options, filename: string, components: ReturnType<typeof collect_file_components>, program_path: NodePath<types.Program>, imports: Set<string>, is_root: boolean }) {
   const paths: NodePath<types.JSXElement>[] = []
 
   traverse(root, {
@@ -31,9 +31,31 @@ export function compile_from(root: types.Node, counter: { uid: number }, { optio
     }
   })
 
+  if (is_root) {
+    const top_level_roots = paths.filter((p) => p.parentPath.getFunctionParent() === null)
+
+    if (top_level_roots.length > 1) {
+      throw new Error(
+        `[stillflow] Multiple root $(...) calls found in "${filename}". Only one top-level root is allowed per module.`
+      )
+    }
+
+    if (program_path.scope.hasBinding('$root')) {
+      throw new Error(
+        `[stillflow] $root is already defined. Please remove the duplicate declaration.`
+      )
+    }
+
+    program_path.unshiftContainer('body', [
+      types.variableDeclaration('let', [types.variableDeclarator(types.identifier('$root'))]),
+    ])
+  }
+
   for (const jsx_path of paths.reverse()) {
     try {
       const call_path = jsx_path.parentPath
+
+      const is_top_level_root = is_root && call_path.getFunctionParent() === null
 
       const program = options.targets[CORE_TARGET_ID].main(jsx_path.node, {
         scope: components.root_scope,
@@ -46,8 +68,9 @@ export function compile_from(root: types.Node, counter: { uid: number }, { optio
             program_path.unshiftContainer('body', statements)
           }
         },
-        compile: (root: types.Node) => compile_from(root, counter, { options, filename, components, program_path, imports }),
-        uid: counter.uid++
+        compile: (root: types.Node) => compile_from(root, counter, { options, filename, components, program_path, imports, is_root: false }),
+        uid: counter.uid++,
+        is_root: is_top_level_root
       })
 
       if (!types.isCallExpression(call_path.node)) {

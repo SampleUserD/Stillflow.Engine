@@ -2,8 +2,6 @@ import { runtime } from "@stillflow/engine"
 import { LetTestView } from "./2"
 import { Button, Span } from "./2"
 
-const { $ } = runtime
-
 function TreeNode(depth: number) {
   return (
     <div>

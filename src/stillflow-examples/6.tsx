@@ -1,6 +1,4 @@
-import { runtime, collections } from '@stillflow/engine'
-
-const { $, $it, $self } = runtime
+import { collections } from '@stillflow/engine'
 
 let type: 'header' | 'counter' = 'header'
 

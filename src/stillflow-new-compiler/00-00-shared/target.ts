@@ -116,6 +116,7 @@ function get_compiled_lowering(config: TargetConfig): CompiledLowering {
   }
 
   LOWERING_CACHE.set(config, cached)
+
   return cached
 }
 
@@ -315,6 +316,10 @@ export function define_target(config: TargetConfig): Target {
           const emit_body = (body: CodeEmitter) => {
             const body_ctx: CodegenStepCtx = { ...step_ctx, emitter: body }
 
+            if (is_entry) {
+              body.declaration('let', [['$self']])
+            }
+
             for (const hoisted of sp.hoisted) {
               body.declaration('const', [[hoisted.name, ctx.expr(hoisted.initializer)]])
             }
@@ -358,7 +363,11 @@ export function define_target(config: TargetConfig): Target {
               body.block(`const _update = (${update_params.join(', ')}) =>`, emit_update_body, ';')
 
               if (is_entry) {
-                body.declaration('const', [['$self', '_update']])
+                body.line('$self = _update;')
+
+                if (environment.is_root) {
+                  body.line('$root = _update;')
+                }
               }
 
               if (has_unmount) {

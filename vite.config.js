@@ -58,6 +58,12 @@ export default defineConfig(({ mode }) => {
   return {
     base: '/output/',
     plugins,
+    resolve: {
+      alias: [
+        { find: /^@stillflow\/engine$/, replacement: path.resolve(__dirname, 'src/index.ts') },
+        { find: '@', replacement: path.resolve(__dirname, 'src') },
+      ],
+    },
     build: {
       minify: false,
       esbuild: {

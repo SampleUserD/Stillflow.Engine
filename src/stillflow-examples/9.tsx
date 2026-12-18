@@ -1,6 +1,6 @@
 import { runtime } from "@stillflow/engine"
 
-const { $, $ref, $self, $action } = runtime
+const { $ref, $action } = runtime
 
 let x = 20
 

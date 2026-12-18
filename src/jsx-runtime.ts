@@ -1,6 +1,15 @@
 import type { Delta } from "@/stillflow-collection/abstract/collection.delta"
 
 declare global {
+  const $: (jsx: JSX.IntrinsicElements) => (root?: HTMLElement, before?: Node | null) => () => void
+  const $self: () => void
+  const $root: () => void
+  const $parent: Element
+  const $index: number
+  const $it: any
+}
+
+declare global {
   interface Selectable<T> {
     flush(): Delta<T>
   }

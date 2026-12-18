@@ -1,7 +1,5 @@
 import { runtime, collections } from '@stillflow/engine'
 
-const { $, $it } = runtime
-
 interface TreeNode {
   id: string
   label: string

@@ -25,7 +25,8 @@ import {
   TargetBoundary
 } from '@/stillflow-new-compiler/00-00-shared'
 import { HelperEntry, LexicalScope } from '@/stillflow-new-compiler/vm-abstracts/vm.target'
-import { Options } from '@/stillflow-new-compiler/vm-abstracts'
+
+const EXPANDED_CACHE = new WeakMap<types.Node, types.Expression>()
 
 const is_static_text = (node: DesugaringNode): node is StaticText => node.kind === 'static-text'
 const is_dynamic_text = (node: DesugaringNode): node is DynamicText => node.kind === 'dynamic-text'
@@ -112,55 +113,70 @@ function lookup_helper(name: string, scope: LexicalScope | null): HelperEntry | 
 }
 
 function expand_helper(entry: HelperEntry, seen: ReadonlySet<types.Node>, context: Phase0301Context): types.Expression {
+  const cached = EXPANDED_CACHE.get(entry.node)
+
+  if (cached) {
+    return types.cloneNode(cached, true)
+  }
+
   const next_seen = new Set(seen).add(entry.node)
   const cloned_node = types.cloneNode(entry.node, true) as types.FunctionExpression | types.ArrowFunctionExpression
   const opts = { scope: entry.lexical_scope, seen: next_seen }
 
-  if (types.isBlockStatement(cloned_node.body)) {
-    const replacements: Array<() => void> = []
+  EXPANDED_CACHE.set(entry.node, cloned_node)
 
-    traverse.cheap(cloned_node.body, node => {
-      for (const key of types.VISITOR_KEYS[node.type] || []) {
-        const value = (node as any)[key]
-        const skip =
-          ((types.isMemberExpression(node) || types.isOptionalMemberExpression(node)) && key === 'property' && !(node as types.MemberExpression).computed) ||
-          (types.isObjectProperty(node) && key === 'key') ||
-          (types.isFunction(node) && (key === 'id' || key === 'params'))
+  try {
+    if (types.isBlockStatement(cloned_node.body)) {
+      const replacements: Array<() => void> = []
 
-        if (skip) {
-          continue
-        }
+      traverse.cheap(cloned_node.body, node => {
+        for (const key of types.VISITOR_KEYS[node.type] || []) {
+          const value = (node as any)[key]
+          const skip =
+            ((types.isMemberExpression(node) || types.isOptionalMemberExpression(node)) && key === 'property' && !(node as types.MemberExpression).computed) ||
+            (types.isObjectProperty(node) && key === 'key') ||
+            (types.isVariableDeclarator(node) && key === 'id') ||
+            (types.isFunction(node) && (key === 'id' || key === 'params'))
 
-        if (Array.isArray(value)) {
-          value.forEach((element, idx) => {
-            if (element && types.isExpression(element)) {
-              const resolved = substitute_babel_expression(element, new Map(), context, opts)
+          if (skip) {
+            continue
+          }
 
-              if (resolved !== element) {
-                replacements.push(() => { value[idx] = resolved })
+          if (Array.isArray(value)) {
+            value.forEach((element, idx) => {
+              if (element && types.isExpression(element)) {
+                const resolved = substitute_babel_expression(element, new Map(), context, opts)
+
+                if (resolved !== element) {
+                  replacements.push(() => { value[idx] = resolved })
+                }
               }
-            }
-          })
-        } else if (value && types.isExpression(value)) {
-          const resolved = substitute_babel_expression(value, new Map(), context, opts)
+            })
+          } else if (value && types.isExpression(value)) {
+            const resolved = substitute_babel_expression(value, new Map(), context, opts)
 
-          if (resolved !== value) {
-            replacements.push(() => { (node as any)[key] = resolved })
+            if (resolved !== value) {
+              replacements.push(() => { (node as any)[key] = resolved })
+            }
           }
         }
+      })
+
+      for (const apply of replacements) {
+        apply()
       }
-    })
-
-    for (const apply of replacements) {
-      apply()
+    } else {
+      cloned_node.body = substitute_babel_expression(cloned_node.body, new Map(), context, opts)
     }
-  } else {
-    cloned_node.body = substitute_babel_expression(cloned_node.body, new Map(), context, opts)
+
+    context.compile(cloned_node)
+
+    return types.cloneNode(cloned_node, true)
+  } catch (error) {
+    EXPANDED_CACHE.delete(entry.node)
+
+    throw error
   }
-
-  context.compile(cloned_node)
-
-  return cloned_node
 }
 
 function resolve_expression_node(node: RawExpressionNode, context: Phase0301Context): RawExpressionNode {

@@ -48,6 +48,7 @@ interface Environment {
   readonly uid: number
   readonly imports: Set<string>
   readonly targets: VMStillflowOptions['targets']
+  readonly is_root: boolean
 
   append_module(statements: readonly types.Statement[]): void
   compile(root: types.Node): void

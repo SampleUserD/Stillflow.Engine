@@ -1,7 +1,5 @@
 import { collections, runtime } from "@stillflow/engine"
 
-const { $, $it } = runtime
-
 const plugins = collections.Flushable.fenwick<any>(16)
 
 let value = 0

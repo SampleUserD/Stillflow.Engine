@@ -28,7 +28,8 @@ export default function StillflowTargets({ babel, node_module, path, fs, parser 
               filename: state.filename || 'unknown',
               options,
               imports: already_used_imports,
-              program_path
+              program_path,
+              is_root: true
             })
 
             already_used_imports.clear()

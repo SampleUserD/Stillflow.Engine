@@ -1,7 +1,5 @@
 import { runtime } from '@stillflow/engine'
 
-const { $ } = runtime
-
 function Card(title: string, subheader: any) {
   function SubCard(title: string) {
     function Header(title: string) {

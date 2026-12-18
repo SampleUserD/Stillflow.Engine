@@ -1,7 +1,5 @@
 import { collections, runtime } from "@stillflow/engine"
 
-const { $, $it } = runtime
-
 function createFlushable<T>(initial: T[] = []) {
   const collection = collections.Flushable.fenwick<T>(16)
 

@@ -1,7 +1,5 @@
 import { collections, runtime } from "@stillflow/engine"
 
-const { $, $it } = runtime
-
 type CategoryData = {
   title: string
   groups: collections.Flushable<GroupData>
