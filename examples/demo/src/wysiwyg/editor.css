@@ -136,3 +136,19 @@ body {
   cursor: pointer;
   font-size: 12px;
 }
+
+@media (hover: none),
+(max-width: 600px) {
+  .sf-actions {
+    opacity: 0.85;
+  }
+
+  .sf-widget {
+    flex-wrap: wrap;
+  }
+
+  .sf-widget .sf-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+}
