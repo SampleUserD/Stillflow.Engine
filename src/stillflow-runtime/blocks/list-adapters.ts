@@ -182,16 +182,6 @@ class AosListAdapter<T> implements ListStorageAdapter<T> {
     return index === 0 ? this.start_marker! : this.markers[index - 1];
   }
 
-  private move_after(parent: Node, left: Node, right_inclusive: Node, insert_before: Node | null): void {
-    let cursor = left.nextSibling;
-    while (cursor !== null) {
-      const next = cursor.nextSibling;
-      parent.insertBefore(cursor, insert_before);
-      if (cursor === right_inclusive) break;
-      cursor = next;
-    }
-  }
-
   mount_item(target: Node, before: Node | null, item: T, index: number): void {
     const { marker, patch } = this.spawn(target, before, item, index);
     this.markers[index] = marker;
