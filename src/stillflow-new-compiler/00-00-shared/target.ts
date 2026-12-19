@@ -122,7 +122,10 @@ function get_compiled_lowering(config: TargetConfig): CompiledLowering {
 
 function get_compiled_codegen(config: TargetConfig): CompiledCodegen {
   let cached = CODEGEN_CACHE.get(config)
-  if (cached) return cached
+
+  if (cached) {
+    return cached
+  }
 
   const mount_step = combine_steps(config.codegen.flatMap((p) => p.mount ?? []))
   const patch_step = combine_steps(config.codegen.flatMap((p) => p.patch ?? []))
@@ -340,7 +343,7 @@ export function define_target(config: TargetConfig): Target {
             const update_params = has_params ? ['_dirty = -1', ...next_params] : ['_dirty = -1']
 
             const unmount_emitter = new CodeEmitter()
-            active_cg.unmount_list(sp.unmount ?? [], { ...step_ctx, emitter: unmount_emitter })
+            active_cg.unmount_list([...(sp.unmount ?? [])].reverse(), { ...step_ctx, emitter: unmount_emitter })
             const has_unmount = !unmount_emitter.isEmpty
 
             const emit_update_body = (upd: CodeEmitter) => {

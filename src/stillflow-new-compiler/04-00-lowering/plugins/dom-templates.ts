@@ -292,6 +292,7 @@ export const templates_plugin: LoweringPlugin = {
             ctx.subprogram.emit_guarded_patch(node.dirty_mask, [
               { op: 'PATCH_FOR', mode, anchor, collection_expr_id, item_program_id: child_sp.id },
             ])
+            ctx.subprogram.emit_unmount({ op: 'CLEAR_FOR', mode, anchor })
 
             return anchor
           }
@@ -427,7 +428,7 @@ export const templates_plugin: LoweringPlugin = {
           ctx.subprogram.emit_guarded_patch(node.dirty_mask, [
             { op: 'PATCH_FOR', mode, anchor, collection_expr_id, item_program_id: driver_sp.id },
           ])
-          ctx.subprogram.emit_unmount({ op: 'CLEAR_FLOW', mode, anchor })
+          ctx.subprogram.emit_unmount({ op: 'CLEAR_FOR', mode, anchor })
 
           return anchor
         }

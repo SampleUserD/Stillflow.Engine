@@ -16,7 +16,15 @@ function sync_for<T>(
   factory: ItemFactory<T>,
   dirty: number = 0x7fffffff
 ): void {
+  if (!source) {
+    return
+  }
+
   let adapter = list_adapters.get(state_key) as ListStorageAdapter<T> | undefined;
+
+  if (!adapter && source.size === 0) {
+    return;
+  }
 
   const is_initial_mount = !adapter
 
@@ -27,12 +35,11 @@ function sync_for<T>(
 
   const delta = source.flush();
 
-  const needs_to_be_hydrated = is_initial_mount && !delta.replaces && !delta.addes && source.size > 0
-
   // 1. Первичное монтирование или полная замена (deserialize)
-  if (needs_to_be_hydrated || delta.replaces) {
-    adapter.clear_all(parent, exclusive);
-
+  if (is_initial_mount || delta.replaces) {
+    if (!is_initial_mount) {
+      adapter.clear_all(parent, before, exclusive);
+    }
     const len = source.size;
 
     if (len === 0) {
@@ -49,20 +56,24 @@ function sync_for<T>(
     if (target !== parent) {
       parent.insertBefore(target, before);
     }
+
+    adapter.patch_all?.(dirty, source);
+
+    return;
   }
 
   // 2. Полная очистка (clear)
   if (delta.clears) {
-    adapter.clear_all(parent, exclusive)
+    adapter.clear_all(parent, before, exclusive)
   }
 
   // 3. Удаления, перестановки, точечные патчи
   if (delta.removes.size > 0) {
-    adapter.remove_indices(parent, delta.removes);
+    adapter.remove_indices(parent, before, delta.removes);
   }
 
   if (delta.swaps.size > 0) {
-    delta.swaps.forEach((j, i) => adapter!.swap_items(parent, i, j));
+    delta.swaps.forEach((j, i) => adapter!.swap_items(parent, before, i, j));
   }
 
   if (delta.insert_ids.length > 0) {
@@ -99,7 +110,7 @@ function sync_for<T>(
     }
   }
 
-  adapter.patch_all?.(dirty)
+  adapter.patch_all?.(dirty, source)
 }
 
 export const __mount_for_exclusive = <T>(el: Element, src: FlushableCollection<T>, fn: ItemFactory<T>, dirty: number = 0x7fffffff) =>
@@ -109,3 +120,19 @@ export const __patch_for_exclusive = __mount_for_exclusive;
 export const __mount_for = <T>(anchor: Node, src: FlushableCollection<T>, fn: ItemFactory<T>, dirty: number = 0x7fffffff) =>
   sync_for(anchor, anchor.parentNode as Element, anchor, false, src, fn, dirty);
 export const __patch_for = __mount_for;
+
+export const __unmount_for = (state_key: Node, exclusive = false): void => {
+  const adapter = list_adapters.get(state_key);
+
+  if (!adapter) {
+    return;
+  }
+
+  const parent = exclusive ? (state_key as Element) : (state_key.parentNode as Element | null);
+
+  if (parent) {
+    adapter.clear_all(parent, exclusive ? null : state_key, exclusive);
+  }
+
+  list_adapters.delete(state_key);
+};

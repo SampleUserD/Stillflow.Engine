@@ -51,13 +51,14 @@ export const control_flow_plugin: LoweringPlugin = {
         (node, ctx) => {
           const { mode, anchor } = resolve_boundary(node.boundary, ctx)
           const collection_expr_id = ctx.program.register_expression(node.source)
+
           const item_program_id = compile_child_subprogram('for_item', node.body, ctx)
 
           ctx.subprogram.emit_mount({ op: 'MOUNT_FOR', mode, anchor, collection_expr_id, item_program_id })
           ctx.subprogram.emit_guarded_patch(node.dirty_mask, [
             { op: 'PATCH_FOR', mode, anchor, collection_expr_id, item_program_id },
           ])
-          ctx.subprogram.emit_unmount({ op: 'CLEAR_FLOW', mode, anchor })
+          ctx.subprogram.emit_unmount({ op: 'CLEAR_FOR', mode, anchor })
 
           return anchor
         }
@@ -70,6 +71,9 @@ export const control_flow_plugin: LoweringPlugin = {
         guard((n): n is BranchBlock => n.kind === 'branch-block'),
         (node, ctx) => {
           const { mode, anchor } = resolve_boundary(node.boundary, ctx)
+
+          ctx.subprogram.emit_unmount({ op: 'CLEAR_IF', mode, anchor })
+
           const branches = node.branches.map((branch) => ({
             condition_expr_id: branch.condition ? ctx.program.register_expression(branch.condition) : null,
             branch_program_id: compile_child_subprogram('if_branch', branch.body, ctx),
@@ -77,7 +81,6 @@ export const control_flow_plugin: LoweringPlugin = {
 
           ctx.subprogram.emit_mount({ op: 'MOUNT_IF', mode, anchor, branches })
           ctx.subprogram.emit_guarded_patch(node.dirty_mask, [{ op: 'PATCH_IF', mode, anchor, branches }])
-          ctx.subprogram.emit_unmount({ op: 'CLEAR_FLOW', mode, anchor })
 
           return anchor
         }

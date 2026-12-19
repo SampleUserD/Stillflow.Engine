@@ -9,13 +9,15 @@ export {
   __delegate,
   __delegate_list,
   __mount_for,
+  __unmount_for,
   __mount_for_exclusive,
   __mount_if,
   __mount_if_exclusive,
   __patch_if_exclusive,
   __patch_for,
   __patch_for_exclusive,
-  __patch_if
+  __patch_if,
+  __unmount_if
 } from '@/stillflow-runtime/blocks'
 
 export { operators, collections, runtime, core, serializator }

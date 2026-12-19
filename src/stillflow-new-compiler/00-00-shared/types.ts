@@ -61,6 +61,8 @@ export type UnmountOp =
   | { readonly op: 'UNMOUNT_CALL'; readonly slot: RegId }
   | { readonly op: 'UNMOUNT_SUB'; readonly slot: RegId }
   | { readonly op: 'CLEAR_FLOW'; readonly mode: 'exclusive' | 'anchored'; readonly anchor: RegId }
+  | { readonly op: 'CLEAR_FOR'; readonly mode: 'exclusive' | 'anchored'; readonly anchor: RegId }
+  | { readonly op: 'CLEAR_IF'; readonly mode: 'exclusive' | 'anchored'; readonly anchor: RegId }
   | { readonly op: 'UNMOUNT_TARGET', readonly slot: RegId }
 
 export type MountOp =

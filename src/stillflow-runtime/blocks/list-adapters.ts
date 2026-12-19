@@ -1,3 +1,4 @@
+import * as collections from '@/stillflow-collection';
 import { swap_dom_nodes } from './dom.ops';
 
 export type ItemPatchFn<T> = (dirty: number, next_item?: T, next_index?: number) => void;
@@ -31,11 +32,11 @@ export interface ListStorageAdapter<T> {
   append_item(target: Node, before: Node | null, item: T, index: number): void;
   patch_at(index: number, key: string, item: T): void;
   patch_updates?(ids: readonly number[], keys: readonly string[], items: readonly T[]): void;
-  swap_items(parent: Node, i: number, j: number): void;
+  swap_items(parent: Node, before: Node | null, i: number, j: number): void;
   insert_item(parent: Element, before: Node | null, index: number, item: T, key: number): void
-  remove_indices(parent: Node, removes: ReadonlySet<number>): void;
-  clear_all(parent: Element, exclusive: boolean): void;
-  patch_all?(dirty: number): void;
+  remove_indices(parent: Node, before: Node | null, removes: ReadonlySet<number>): void;
+  clear_all(parent: Element, before: Node | null, exclusive: boolean): void;
+  patch_all?(dirty: number, source: collections.Flushable<T>): void;
 }
 
 /** 1. Адаптер для SoA-драйвера (без изменений по скорости, 0 аллокаций на строку) */
@@ -102,14 +103,14 @@ class SoaListAdapter<T> implements ListStorageAdapter<T> {
     }
   }
 
-  swap_items(parent: Node, i: number, j: number): void {
+  swap_items(parent: Node, before: Node | null, i: number, j: number): void {
     if (i === j) return;
     const roots = this.driver.__roots;
     swap_dom_nodes(parent, roots[i], roots[j]);
     this.driver.swap(i, j);
   }
 
-  remove_indices(parent: Node, removes: ReadonlySet<number>): void {
+  remove_indices(parent: Node, _: Node | null, removes: ReadonlySet<number>): void {
     const sorted = Array.from(removes).sort((a, b) => b - a);
     const roots = this.driver.__roots;
     for (let k = 0; k < sorted.length; k++) {
@@ -119,7 +120,7 @@ class SoaListAdapter<T> implements ListStorageAdapter<T> {
     }
   }
 
-  clear_all(parent: Element, exclusive: boolean): void {
+  clear_all(parent: Element, _: Node | null, exclusive: boolean): void {
     const roots = this.driver.__roots;
     if (roots.length === 0) return;
     if (exclusive) {
@@ -131,13 +132,27 @@ class SoaListAdapter<T> implements ListStorageAdapter<T> {
     }
     this.driver.clear();
   }
+
+  patch_all(dirty: number, source: collections.Flushable<T>): void {
+    const len = this.driver.__roots.length;
+
+    if (len === 0) {
+      return;
+    }
+
+    for (let i = 0; i < len; i++) {
+      this.driver.patch(i, dirty, source.at(i));
+    }
+  }
 }
 
 /** 2. Адаптер для AoS-инстансов под протокол ($parent, $before, $it, $index) => patchFn */
+/** 2. Адаптер для AoS-инстансов на стабильных строковых маркерах */
 class AosListAdapter<T> implements ListStorageAdapter<T> {
   private readonly patches: ItemPatchFn<T>[] = [];
-  private readonly first_nodes: Node[] = [];
+  private readonly markers: Comment[] = [];
   private readonly masks: Record<string, number>;
+  private start_marker: Comment | null = null;
 
   constructor(private readonly factory: ItemFactory<T>) {
     this.masks = factory.__masks ?? {};
@@ -147,29 +162,59 @@ class AosListAdapter<T> implements ListStorageAdapter<T> {
     return this.patches.length;
   }
 
-  private spawn(target: Node, before: Node | null, item: T, index: number): { first: Node; patch: ItemPatchFn<T> } {
-    const prev = before ? before.previousSibling : target.lastChild;
-    const patch = this.factory(target, before, item, index);
-    const first = (prev ? prev.nextSibling : target.firstChild)!;
-    return { first, patch };
+  private ensure_start_marker(target: Node, before: Node | null): Comment {
+    if (!this.start_marker) {
+      this.start_marker = document.createComment('');
+      target.insertBefore(this.start_marker, before);
+    }
+    return this.start_marker;
+  }
+
+  private spawn(target: Node, before: Node | null, item: T, index: number): { marker: Comment; patch: ItemPatchFn<T> } {
+    this.ensure_start_marker(target, before);
+    const marker = document.createComment('');
+    target.insertBefore(marker, before);
+    const patch = this.factory(target, marker, item, index);
+    return { marker, patch };
+  }
+
+  private left_bound(index: number): Comment {
+    return index === 0 ? this.start_marker! : this.markers[index - 1];
+  }
+
+  private move_after(parent: Node, left: Node, right_inclusive: Node, insert_before: Node | null): void {
+    let cursor = left.nextSibling;
+    while (cursor !== null) {
+      const next = cursor.nextSibling;
+      parent.insertBefore(cursor, insert_before);
+      if (cursor === right_inclusive) break;
+      cursor = next;
+    }
   }
 
   mount_item(target: Node, before: Node | null, item: T, index: number): void {
-    const { first, patch } = this.spawn(target, before, item, index);
-    this.first_nodes[index] = first;
+    const { marker, patch } = this.spawn(target, before, item, index);
+    this.markers[index] = marker;
     this.patches[index] = patch;
   }
 
   append_item(target: Node, before: Node | null, item: T, index: number): void {
-    const { first, patch } = this.spawn(target, before, item, index);
-    this.first_nodes.push(first);
+    const { marker, patch } = this.spawn(target, before, item, index);
+    this.markers.push(marker);
     this.patches.push(patch);
   }
 
   insert_item(parent: Element, before: Node | null, index: number, item: T, key: number): void {
-    const ref_node = this.first_nodes[index] ?? before;
-    const { first, patch } = this.spawn(parent, ref_node, item, key);
-    this.first_nodes.splice(index, 0, first);
+    // Вставляем строго перед маркером элемента `index` (или перед хвостовым `before`, если вставка в конец)
+    const ref_before = index < this.markers.length ? this.markers[index] : before;
+    // Но если index < markers.length, нам нужно встать ПЕРЕД первым узлом строки `index`, т.е. сразу ПОСЛЕ left_bound(index)!
+    const actual_before =
+      this.markers.length > 0 && index < this.markers.length
+        ? this.left_bound(index).nextSibling
+        : before;
+
+    const { marker, patch } = this.spawn(parent, actual_before, item, index);
+    this.markers.splice(index, 0, marker);
     this.patches.splice(index, 0, patch);
   }
 
@@ -178,80 +223,108 @@ class AosListAdapter<T> implements ListStorageAdapter<T> {
     this.patches[index]?.(mask, item, index);
   }
 
-  swap_items(parent: Node, i: number, j: number): void {
-    if (i === j) return;
-    const node_a = this.first_nodes[i];
-    const node_b = this.first_nodes[j];
-    if (!node_a || !node_b) return;
+  private move_range(parent: Node, first: Node, last_inclusive: Node, insert_before: Node | null): void {
+    let cursor: Node | null = first;
+    while (cursor !== null) {
+      const next = cursor.nextSibling;
+      parent.insertBefore(cursor, insert_before);
+      if (cursor === last_inclusive) break;
+      cursor = next;
+    }
+  }
 
-    swap_dom_nodes(parent, node_a, node_b);
-    this.first_nodes[i] = node_b;
-    this.first_nodes[j] = node_a;
+  swap_items(parent: Node, _before: Node | null, i: number, j: number): void {
+    if (i === j) return;
+    if (i > j) {
+      const tmp = i;
+      i = j;
+      j = tmp;
+    }
+
+    const marker_a = this.markers[i];
+    const marker_b = this.markers[j];
+    if (!marker_a || !marker_b) return;
+
+    const first_a = this.left_bound(i).nextSibling!;
+    const first_b = this.left_bound(j).nextSibling!;
+
+    if (marker_a === this.left_bound(j)) {
+      this.move_range(parent, first_b, marker_b, first_a);
+    } else {
+      const after_b = marker_b.nextSibling;
+      this.move_range(parent, first_b, marker_b, first_a);
+      this.move_range(parent, first_a, marker_a, after_b);
+    }
+
+    this.markers[i] = marker_b;
+    this.markers[j] = marker_a;
 
     const patch_a = this.patches[i];
     this.patches[i] = this.patches[j];
     this.patches[j] = patch_a;
   }
 
-  remove_indices(parent: Node, removes: ReadonlySet<number>): void {
-    for (const idx of removes) {
-      const start = this.first_nodes[idx];
-      if (!start) continue;
-      // Граница следующего элемента (или null, если элемент последний)
-      const end = idx + 1 < this.first_nodes.length ? this.first_nodes[idx + 1] : null;
-      let cursor: Node | null = start;
-      while (cursor !== null && cursor !== end) {
+  remove_indices(parent: Node, _before: Node | null, removes: ReadonlySet<number>): void {
+    const sorted = Array.from(removes).sort((a, b) => b - a);
+    for (let k = 0; k < sorted.length; k++) {
+      const idx = sorted[k];
+      const marker = this.markers[idx];
+      if (!marker) continue;
+
+      const patch = this.patches[idx] as ItemPatchFn<T> & { unmount?: () => void };
+      patch?.unmount?.();
+
+      // Удаляем все оставшиеся узлы в полуинтервале (left_bound(idx), marker] включительно
+      const left = this.left_bound(idx);
+      let cursor = left.nextSibling;
+      while (cursor !== null) {
         const next = cursor.nextSibling;
-        parent.removeChild(cursor);
+        const is_end = cursor === marker;
+        if (cursor.parentNode === parent) {
+          parent.removeChild(cursor);
+        }
+        if (is_end) break;
         cursor = next;
       }
-      (this.first_nodes as unknown[])[idx] = null;
-      (this.patches as unknown[])[idx] = null;
-    }
 
-    let write = 0;
-    for (let read = 0; read < this.patches.length; read++) {
-      if (this.patches[read] !== null) {
-        this.first_nodes[write] = this.first_nodes[read];
-        this.patches[write] = this.patches[read];
-        write++;
-      }
+      this.markers.splice(idx, 1);
+      this.patches.splice(idx, 1);
     }
-    this.first_nodes.length = write;
-    this.patches.length = write;
   }
 
-  clear_all(parent: Element, exclusive: boolean): void {
-    const len = this.first_nodes.length;
-    if (len === 0) return;
+  clear_all(parent: Element, before: Node | null, exclusive: boolean): void {
+    for (let i = 0; i < this.patches.length; i++) {
+      (this.patches[i] as ItemPatchFn<T> & { unmount?: () => void })?.unmount?.();
+    }
 
     if (exclusive) {
       parent.textContent = '';
-    } else {
-      // Удаляем весь непрерывный диапазон узлов от первого элемента до конца списка
-      const last = this.first_nodes[len - 1];
-      let end: Node | null = last.nextSibling;
-      // Если последний элемент многоузловой, доходим до якоря или конца контейнера
-      let cursor: Node | null = this.first_nodes[0];
+    } else if (this.start_marker && this.start_marker.parentNode === parent) {
+      let cursor: Node | null = this.start_marker;
 
-      while (cursor !== null) {
+      while (cursor !== null && cursor !== before) {
         const next = cursor.nextSibling;
         parent.removeChild(cursor);
-        if (cursor === last && (next === null || next.nodeType === 8)) break;
         cursor = next;
       }
     }
 
-    this.first_nodes.length = 0;
+    this.start_marker = null;
+    this.markers.length = 0;
     this.patches.length = 0;
   }
 
-  patch_all(dirty: number): void {
+  patch_all(dirty: number, source?: { at(i: number): T }): void {
     for (let i = 0; i < this.patches.length; i++) {
-      this.patches[i]?.(dirty);
+      if (source) {
+        this.patches[i]?.(dirty, source.at(i), i);
+      } else {
+        this.patches[i]?.(dirty);
+      }
     }
   }
 }
+
 
 export function create_list_adapter<T>(factory: ItemFactory<T>): ListStorageAdapter<T> {
   if (factory.__soa) {

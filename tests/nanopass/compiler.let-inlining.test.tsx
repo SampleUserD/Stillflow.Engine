@@ -1,8 +1,5 @@
 // tests/compiler/let-scope.test.tsx
 import { describe, it, expect, beforeEach } from 'vitest'
-import { runtime } from '@/index'
-
-const { $ } = runtime
 
 function Badge(value: number) {
   return <span class="badge">{value * 2}</span>

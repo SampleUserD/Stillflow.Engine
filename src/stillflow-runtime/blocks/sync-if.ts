@@ -85,3 +85,23 @@ export const __mount_if = (anchor: Node, branches: readonly BranchSpec[], dirty 
   sync_if(anchor, anchor.parentNode as Element, anchor, false, branches, dirty);
 
 export const __patch_if = __mount_if;
+
+export const __unmount_if = (key: Node, exclusive = false): void => {
+  const state = if_states.get(key);
+
+  if (!state || state.active === -1) {
+    return;
+  }
+
+  if (state.patch?.unmount) {
+    state.patch.unmount();
+  } else if (exclusive) {
+    (key as Element).textContent = '';
+  } else if (key.parentNode) {
+    clear_branch_nodes(key.parentNode as Element, state.prev_sibling, key);
+  }
+
+  state.active = -1;
+  state.patch = null;
+  if_states.delete(key);
+};

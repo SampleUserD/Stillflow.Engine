@@ -5,7 +5,7 @@ import { JSDOM } from "jsdom"
 
 import { collect_file_components } from "../../src/stillflow-plugins/plugin.module.collect-components"
 import { new_target_dom } from "../../src/stillflow-new-compiler/dom.target"
-import { __mount_if, __patch_if, __mount_if_exclusive, __patch_if_exclusive } from "../../src/stillflow-runtime/blocks/sync-if"
+import { __mount_if, __patch_if, __mount_if_exclusive, __patch_if_exclusive, __unmount_if } from "../../src/stillflow-runtime/blocks/sync-if"
 
 function compileSnippet(source: string) {
   const ast = parseSync(source, {
@@ -35,6 +35,9 @@ function compileSnippet(source: string) {
             imports: new Set(),
             compile: () => { },
             uid: factories.length + 1,
+            targets: {},
+            is_root: true,
+            append_module() { },
           })
 
           const cleanMod = compiled.module
@@ -63,6 +66,7 @@ function createSandbox(source: string, runnerCode: string) {
   const { window } = dom
 
     // Пробрасываем актуальные рантайм-хелперы <if> из исходников
+    ; (window as any).__unmount_if = __unmount_if
     ; (window as any).__mount_if = __mount_if
     ; (window as any).__patch_if = __patch_if
     ; (window as any).__mount_if_exclusive = __mount_if_exclusive

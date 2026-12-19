@@ -46,7 +46,9 @@ const mount_child_at: Step<MountOp, boolean, CodegenStepCtx> = pipe(
 )
 
 function emit_soa_driver(sp: SubProgram, ctx: Omit<CodegenStepCtx, 'sp'>): boolean {
-  if (!sp.soa_meta) return false
+  if (!sp.soa_meta) {
+    return false
+  }
 
   const { root_reg, col_regs, columns, list_events } = sp.soa_meta as {
     root_reg: number
@@ -60,6 +62,7 @@ function emit_soa_driver(sp: SubProgram, ctx: Omit<CodegenStepCtx, 'sp'>): boole
 
   const emit_column_update = (emitter: CodeEmitter, column: SoAColumnMeta, index: number) => {
     const target = column.is_root ? '__roots[$i]' : `_c${index}[$i]`
+
     if (column.kind === 'text') {
       emitter.line(`${target}.data = ${ctx.expr(column.expr_id)};`)
     } else {
@@ -97,13 +100,16 @@ function emit_soa_driver(sp: SubProgram, ctx: Omit<CodegenStepCtx, 'sp'>): boole
             if (event.payload_expr_id !== undefined) {
               method.line(`${reg(event.target_reg)}.${event.prop_name}_argument = ${ctx.expr(event.payload_expr_id)};`)
             }
+
             method.line(`${reg(event.target_reg)}.${event.prop_name} = ${ctx.expr(event.handler_expr_id)};`)
           }
 
           method.line(`__roots.push(${reg(root_reg)});`)
+
           for (const { r, i } of non_root_cols) {
             method.line(`_c${i}.push(${reg(r)});`)
           }
+
           method.line(`return ${reg(root_reg)};`)
         })
         .method('patch', ['$i', '_dirty', '$it'], (method) => {

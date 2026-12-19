@@ -1,8 +1,6 @@
 // tests/compiler/control-flow-recursion.test.tsx
 import { describe, it, expect, beforeEach } from 'vitest'
-import { runtime, collections } from '@/index'
-
-const { $, $it } = runtime
+import { collections } from '@/index'
 
 interface TreeNode {
   id: string

@@ -104,6 +104,16 @@ const patch_flow: Step<PatchOp, boolean, CodegenStepCtx> = (op, ctx) => {
 }
 
 const unmount_flow: Step<UnmountOp, boolean, CodegenStepCtx> = (op, ctx) => {
+  if (op.op === 'CLEAR_IF') {
+    ctx.emitter.line(`${ctx.helper('__unmount_if')}(${reg(op.anchor)}, ${op.mode === 'exclusive'});`)
+    return true
+  }
+
+  if (op.op === 'CLEAR_FOR') {
+    ctx.emitter.line(`${ctx.helper('__unmount_for')}(${reg(op.anchor)}, ${op.mode === 'exclusive'});`)
+    return true
+  }
+
   if (op.op === 'UNMOUNT_CALL' || op.op === 'UNMOUNT_SUB' || op.op === 'UNMOUNT_TARGET') {
     ctx.emitter.line(`${reg(op.slot)}?.unmount?.();`)
     return true
