@@ -337,7 +337,8 @@ export const templates_plugin: LoweringPlugin = {
                 expr_id: patch_expr_id,
                 dirty_mask: mask,
                 is_root: target_reg === root_reg,
-                external_mask: loop_analysis?.ext_expr_masks.get(expr_node.id) ?? 0
+                item_mask: loop_analysis?.item_expr_masks.get(expr_node) ?? 0,
+                external_mask: loop_analysis?.ext_expr_masks.get(expr_node) ?? 0
               })
             } else {
               for (const [name, expr_node] of Object.entries(binding.node.dynamic_attributes)) {
@@ -355,7 +356,8 @@ export const templates_plugin: LoweringPlugin = {
                   expr_id: patch_expr_id,
                   dirty_mask: mask,
                   is_root: target_reg === root_reg,
-                  external_mask: loop_analysis?.ext_expr_masks.get(expr_node.id) ?? 0
+                  item_mask: loop_analysis?.item_expr_masks.get(expr_node) ?? 0,
+                  external_mask: loop_analysis?.ext_expr_masks.get(expr_node) ?? 0
                 })
               }
 

@@ -54,7 +54,7 @@ export function substitute_babel_expression(expression: types.Expression, substi
 
     const helper = lookup_helper(id.name, scope)
 
-    if (helper && !seen.has(helper.node)) {
+    if (helper && !seen.has(helper.node) && needs_helper_expansion(helper, substitutions, context.filename)) {
       return expand_helper(helper, substitutions, seen, context)
     }
 
@@ -100,6 +100,46 @@ export function substitute_babel_expression(expression: types.Expression, substi
   }
 
   return cloned
+}
+
+function contains_compiler_directives(node: types.Node): boolean {
+  let found = false
+
+  traverse.cheap(node, (n) => {
+    if (
+      types.isCallExpression(n) &&
+      types.isIdentifier(n.callee) &&
+      (n.callee.name === '$' || n.callee.name === '$patch')
+    ) {
+      found = true
+    }
+  })
+
+  return found
+}
+
+function needs_helper_expansion(
+  entry: Pick<HelperEntry, 'node' | 'lexical_scope' | 'is_local' | 'filename'>,
+  substitutions: ReadonlyMap<string, HIRNode>,
+  current_filename?: string
+): boolean {
+  // 1. Локальные функции, объявленные внутри тела компонента (не на уровне модуля),
+  // после инлайнинга компонента исчезнут из области видимости — их нужно встраивать!
+  if (entry.is_local) return true
+
+  if (current_filename !== undefined && entry.filename !== current_filename) return true
+
+  // 2. Модульные функции встраиваем только если в них есть директивы $ / $patch или ссылки на пропсы
+  if (contains_compiler_directives(entry.node)) return true
+  if (substitutions.size === 0) return false
+
+  let uses_sub = false
+  traverse.cheap(entry.node, (n) => {
+    if (types.isIdentifier(n) && substitutions.has(n.name)) {
+      uses_sub = true
+    }
+  })
+  return uses_sub
 }
 
 function lookup_helper(name: string, scope: LexicalScope | null): HelperEntry | undefined {
@@ -487,10 +527,11 @@ const inline_single: Step<DesugaringNode, DesugaringNode, Phase0301Context> = ch
 
 const inline_many = expand
 
-export function inline_components(root: DesugaringNode, base: Phase03Context, { desugar_single, compile }: { desugar_single: (node: HIRNode) => DesugaringNode, compile: (root: types.Node) => void }): DesugaringNode {
+export function inline_components(root: DesugaringNode, base: Phase03Context, { desugar_single, compile, filename }: { filename: string, desugar_single: (node: HIRNode) => DesugaringNode, compile: (root: types.Node) => void }): DesugaringNode {
   const context: Phase0301Context = {
     ...base,
     compile,
+    filename,
     substitutions: new Map(),
     desugared_components: new Map(),
     desugar_single,

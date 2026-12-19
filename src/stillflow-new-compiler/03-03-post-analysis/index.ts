@@ -132,8 +132,8 @@ export function run_post_analysis(roots: readonly DesugaringNode[], tables: Comp
     const item_trie = new BitmaskTrie()
     const item_masks: Record<string, number> = {}
     const expr_masks = new Map<NodeId, number>()
-    const item_expr_masks = new Map<NodeId, number>() // Новое
-    const ext_expr_masks = new Map<NodeId, number>()
+    const item_expr_masks = new WeakMap<ExpressionNode, number>()
+    const ext_expr_masks = new WeakMap<ExpressionNode, number>()
     let external_mask = 0
 
     const analyze_expr = (expr: ExpressionNode, current_locals: ReadonlySet<string>): number => {
@@ -166,8 +166,8 @@ export function run_post_analysis(roots: readonly DesugaringNode[], tables: Comp
         }
       }
 
-      item_expr_masks.set(expr.id, i_mask)
-      ext_expr_masks.set(expr.id, e_mask)
+      item_expr_masks.set(expr, i_mask)
+      ext_expr_masks.set(expr, e_mask)
 
       return i_mask === DIRTY_ALL || e_mask === DIRTY_ALL ? DIRTY_ALL : i_mask | e_mask
     }
@@ -236,10 +236,6 @@ export function run_post_analysis(roots: readonly DesugaringNode[], tables: Comp
   }
 
   scan(roots, empty_locals)
-
-  for (const comp_root of tables.desugared_components.values()) {
-    scan([comp_root], empty_locals)
-  }
 
   return {
     ...tables,

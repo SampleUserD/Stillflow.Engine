@@ -41,7 +41,8 @@ function compileAndMount(source: string) {
     append_module() { },
     targets: {},
     is_root: true,
-    patched_roots: new Set()
+    patched_roots: new Set(),
+    filename: String()
   })
 
   const moduleCode = compiled.module.map((s) => generate(s).code).join("\n")

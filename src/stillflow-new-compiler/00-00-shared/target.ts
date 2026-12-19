@@ -182,9 +182,10 @@ export function define_target(config: TargetConfig): Target {
       const inlined_root = inline_components(desugared.node, desugared.context, {
         desugar_single,
         compile: environment.compile,
+        filename: environment.filename
       })
       const hoisted_root = hoist_pure_closures(inlined_root, desugared.context)
-      const post_analyzed = run_post_analysis([hoisted_root], { ...desugared.context, soa_masks: new Map(), patched_roots: environment.patched_roots })
+      const post_analyzed = run_post_analysis([hoisted_root], { ...desugared.context, soa_masks: new Map(), patched_roots: environment.patched_roots, filename: environment.filename })
 
       // 1. Lowering с поддержкой переключения на другой таргет через <target id="...">
       const program = new ProgramBuilder(desugared.context, desugared.context.desugared_components)
@@ -213,7 +214,8 @@ export function define_target(config: TargetConfig): Target {
         get_target_lower,
         lower_single: root_lower.lower_single,
         lower_many: root_lower.lower_many,
-        patched_roots: environment.patched_roots
+        patched_roots: environment.patched_roots,
+        filename: environment.filename
       }
 
       root_lower.lower_single(hoisted_root, lower_ctx)

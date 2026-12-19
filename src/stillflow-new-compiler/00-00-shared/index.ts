@@ -230,8 +230,8 @@ export interface SoAMaskAnalysis {
   readonly item_masks: Readonly<Record<string, number>>
   readonly expr_masks: ReadonlyMap<NodeId, number>
 
-  readonly item_expr_masks: ReadonlyMap<NodeId, number>
-  readonly ext_expr_masks: ReadonlyMap<NodeId, number>
+  readonly item_expr_masks: WeakMap<ExpressionNode, number>
+  readonly ext_expr_masks: WeakMap<ExpressionNode, number>
   readonly external_mask: number
 }
 
@@ -348,6 +348,7 @@ export interface CompilationTables {
   readonly soa_masks: ReadonlyMap<NodeId, SoAMaskAnalysis>
   readonly scope_keys: Map<LexicalScope, string>
   readonly patched_roots: Set<string>
+  readonly filename: string
 }
 
 export interface Phase01Context extends Pick<CompilationTables, 'ids' | 'component_defs' | 'component_scopes' | 'scope_keys' | 'lexical_scope' | 'helpers' | 'components'> {
@@ -374,7 +375,7 @@ export interface Phase03Context extends Pick<CompilationTables, 'ids' | 'compone
   visit_many(node: readonly HIRNode[], context: Phase03Context): DesugaringNode[]
 }
 
-export interface Phase0301Context extends Pick<CompilationTables, 'ids' | 'component_defs' | 'component_scopes' | 'scope_keys' | 'scopes' | 'bitmask_trie' | 'desugared_components' | 'lexical_scope' | 'helpers' | 'components' | 'semantics' | 'verdicts'> {
+export interface Phase0301Context extends Pick<CompilationTables, 'ids' | 'filename' | 'component_defs' | 'component_scopes' | 'scope_keys' | 'scopes' | 'bitmask_trie' | 'desugared_components' | 'lexical_scope' | 'helpers' | 'components' | 'semantics' | 'verdicts'> {
   readonly substitutions: Map<string, HIRNode>
 
   compile(node: types.Node): void

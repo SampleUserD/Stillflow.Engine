@@ -12,6 +12,7 @@ interface Entry<K extends string> {
   filename: string,
   scope: Scope | null
   lexical_scope: LexicalScope
+  is_local: boolean
 }
 
 export interface HelperEntry extends Entry<'function'> {
@@ -51,6 +52,7 @@ interface Environment {
   readonly targets: VMStillflowOptions['targets']
   readonly is_root: boolean
   readonly patched_roots: Set<string>
+  readonly filename: string
 
   append_module(statements: readonly types.Statement[]): void
   compile(root: types.Node): void

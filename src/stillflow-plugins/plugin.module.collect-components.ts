@@ -57,21 +57,23 @@ export function collect_file_components(file_ast: types.File, file_path: string)
         body: argument,
         filename: file_path,
         scope: null,
-        lexical_scope: inner_scope
+        lexical_scope: inner_scope,
+        is_local: target_scope !== module_scope
       }
 
       target_scope.components.set(name, component)
 
       return component
     } else {
-      const helper: Component = {
+      const helper: HelperEntry = {
         kind: 'function',
         node: clean_helper(site),
         parameters: get_parameters(site.params),
         body: argument,
         filename: file_path,
         scope: null,
-        lexical_scope: inner_scope
+        lexical_scope: inner_scope,
+        is_local: target_scope !== module_scope
       }
 
       target_scope.helpers.set(name, helper)

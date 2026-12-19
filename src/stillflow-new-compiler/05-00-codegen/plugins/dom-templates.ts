@@ -117,7 +117,13 @@ function emit_soa_driver(sp: SubProgram, ctx: Omit<CodegenStepCtx, 'sp'>): boole
         })
         .method('patch', ['$i', '_dirty', '$it'], (method) => {
           columns.forEach((col, idx) => {
-            method.guarded_if('_dirty', col.dirty_mask ?? -1, (branch) => emit_column_update(branch, col, idx))
+            const mask = col.item_mask ?? 0
+
+            if (mask === 0) {
+              return
+            }
+
+            method.guarded_if('_dirty', mask, (branch) => emit_column_update(branch, col, idx))
           })
         })
         .method('insert', ['$i', '$it', '$index = $i'], (method) => {

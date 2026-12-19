@@ -18,6 +18,22 @@ function extract_member_segments(node: types.Node): string[] | null {
 }
 
 export function collect_observe_paths(expr: types.Node, out: string[][]): void {
+  if (types.isIdentifier(expr)) {
+    out.push([expr.name])
+
+    return
+  }
+
+  if (types.isMemberExpression(expr)) {
+    const path = extract_member_segments(expr)
+
+    if (path) {
+      out.push(path)
+    }
+
+    return
+  }
+
   if (types.isAssignmentExpression(expr)) {
     const path = extract_member_segments(expr.left)
 
@@ -42,19 +58,13 @@ export function collect_observe_paths(expr: types.Node, out: string[][]): void {
     if (types.isIdentifier(expr.callee)) {
       out.push([expr.callee.name])
     } else if (types.isMemberExpression(expr.callee)) {
-      // Для data.swap(1, 998) берём корневой объект-владелец ['data']
-      let curr: types.Expression = expr.callee
+      // Для controller.items.attach(...) извлекаем точный путь объекта ['controller', 'items']
+      const callee_path = extract_member_segments(expr.callee)
 
-      while (types.isMemberExpression(curr)) {
-        if (types.isExpression(curr.object)) {
-          curr = curr.object
-        } else {
-          break
-        }
-      }
-
-      if (types.isIdentifier(curr)) {
-        out.push([curr.name])
+      if (callee_path && callee_path.length > 1) {
+        out.push(callee_path.slice(0, -1))
+      } else if (callee_path && callee_path.length === 1) {
+        out.push(callee_path)
       }
     }
 
@@ -67,6 +77,7 @@ export function collect_observe_paths(expr: types.Node, out: string[][]): void {
     }
   }
 }
+
 
 function expand_observe_calls(scope_node: types.Node, target_name: '$self' | '$root', get_mask: (path: string[]) => number): void {
   traverse(scope_node, {
@@ -139,6 +150,7 @@ function create_helper_entry(fn_node: types.FunctionExpression | types.ArrowFunc
     filename,
     scope: null,
     lexical_scope,
+    is_local: false
   }
 }
 
@@ -288,7 +300,8 @@ export function compile_from(root: types.Node, counter: { uid: number }, { optio
         compile: (root: types.Node) => compile_from(root, counter, { options, filename, components, program_path, imports, is_root: false }),
         uid: counter.uid++,
         is_root: is_top_level_root,
-        patched_roots
+        patched_roots,
+        filename
       })
 
       if (!types.isCallExpression(call_path.node)) {
