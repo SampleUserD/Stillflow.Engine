@@ -35,11 +35,22 @@ function sync_for<T>(
 
   const delta = source.flush();
 
+  const has_collection_deltas =
+    delta.clears ||
+    delta.removes.size > 0 ||
+    delta.swaps.size > 0 ||
+    delta.insert_ids.length > 0 ||
+    delta.update_ids.length > 0 ||
+    delta.addes > 0;
+
+  const need_to_patch_all = !has_collection_deltas || !adapter.patch_updates
+
   // 1. Первичное монтирование или полная замена (deserialize)
   if (is_initial_mount || delta.replaces) {
     if (!is_initial_mount) {
       adapter.clear_all(parent, before, exclusive);
     }
+
     const len = source.size;
 
     if (len === 0) {
@@ -57,7 +68,9 @@ function sync_for<T>(
       parent.insertBefore(target, before);
     }
 
-    adapter.patch_all?.(dirty, source);
+    if (need_to_patch_all) {
+      adapter.patch_all?.(dirty, source);
+    }
 
     return;
   }
@@ -110,7 +123,9 @@ function sync_for<T>(
     }
   }
 
-  adapter.patch_all?.(dirty, source)
+  if (need_to_patch_all) {
+    adapter.patch_all?.(dirty, source);
+  }
 }
 
 export const __mount_for_exclusive = <T>(el: Element, src: FlushableCollection<T>, fn: ItemFactory<T>, dirty: number = 0x7fffffff) =>
