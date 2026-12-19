@@ -249,10 +249,10 @@ function generateRandomTsx(rng: Rng): string {
   const treeComp = rng.bool(0.5)
     ? `
     const TreeNode = (props) => (
-      <div class={props.open ? "tree-open" : "tree-closed"} data-depth={String(props.depth)}>
-        <span>{props.title}:{String(props.depth)}</span>
-        <if when={props.open && props.depth > 0}>
-          <TreeNode depth={props.depth - 1} open={props.open} title={props.title} />
+      <div class={props.treeOpen ? "tree-open" : "tree-closed"} data-depth={String(props.treeDepth)}>
+        <span>{props.treeTitle}:{String(props.treeDepth)}</span>
+        <if when={props.treeOpen && props.treeDepth > 0}>
+          <TreeNode props={{ treeDepth: props.treeDepth - 1, treeOpen: props.treeOpen, treeTitle: props.treeTitle }} />
         </if>
       </div>
     )
@@ -260,10 +260,10 @@ function generateRandomTsx(rng: Rng): string {
     : `
     const TreeNode = (props) => (
       <section class="tree-node">
-        <let nextDepth={props.depth - 1}>
-          <b>{props.title}</b>
-          <if when={props.depth > 0}>
-            <TreeNode depth={nextDepth} open={!props.open} title={props.title} />
+        <let nextDepth={props.treeDepth - 1}>
+          <b>{props.treeTitle}</b>
+          <if when={props.treeDepth > 0}>
+            <TreeNode props={{ treeDepth: nextDepth, title: props.treeTitle, open: !props.treeOpen }} />
           </if><else>
             <i>leaf</i>
           </else>
