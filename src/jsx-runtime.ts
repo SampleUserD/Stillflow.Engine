@@ -7,6 +7,7 @@ declare global {
   const $parent: Element
   const $index: number
   const $it: any
+  const $patch: (target: () => void, expression: any) => void
 }
 
 declare global {

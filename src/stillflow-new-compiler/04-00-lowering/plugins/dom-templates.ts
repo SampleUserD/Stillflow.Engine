@@ -13,7 +13,6 @@ import {
 import { SoAColumnMeta, SoAListEventMeta } from '@/stillflow-new-compiler/05-00-codegen/plugins/dom-templates'
 import { NavStep } from '@/stillflow-new-compiler/00-00-shared/types'
 import { substitute_babel_expression } from '@/stillflow-new-compiler/03-01-inlining'
-import { extract_references_from_expression } from '@/stillflow-new-compiler/02-01-analysis/extract-refs'
 import { LoweringContext, LoweringPlugin, attach_register } from '../core'
 import { bind_dynamic_element_props } from './dom-dynamic'
 
@@ -319,45 +318,16 @@ export const templates_plugin: LoweringPlugin = {
 
           const loop_analysis = ctx.soa_masks.get(node.id)
           const masks: Record<string, number> = { ...(loop_analysis?.item_masks ?? {}) }
-
-          function resolve_column_mask(expr: ExpressionNode, fallback: number): number {
-            if (!loop_analysis) {
-              return fallback
-            }
-
-            let mask = 0
-
-            for (const ref of extract_references_from_expression(expr.expression)) {
-              if (ref === '$index') continue
-
-              if (ref.startsWith('$it.')) {
-                const bit = loop_analysis.item_trie.get_invalidation_mask(ref.slice(4).split('.'))
-
-                if (bit === -1) {
-                  return -1
-                }
-
-                mask |= bit
-              } else {
-                const ext = ctx.bitmask_trie.get_invalidation_mask(ref.split('.'))
-
-                if (ext === -1) {
-                  return -1
-                }
-
-                mask |= ext
-              }
-            }
-
-            return mask > 0 ? mask : fallback
-          }
+          const has_external_deps = (loop_analysis?.external_mask ?? 0) !== 0
 
           for (const binding of bindings) {
             const target_reg = reg_map.get(binding) || root_reg
 
             if (binding.node.kind === 'dynamic-text') {
-              const mount_expr_id = ctx.program.register_expression(binding.node.value)
-              const patch_expr_id = rebind_index_expression(binding.node.value, ctx)
+              const expr_node = binding.node.value
+              const mount_expr_id = ctx.program.register_expression(expr_node)
+              const patch_expr_id = rebind_index_expression(expr_node, ctx)
+              const mask = loop_analysis?.expr_masks.get(expr_node.id) ?? binding.node.dirty_mask
 
               driver_sp.emit_mount({ op: 'SET_TEXT', target: target_reg, expr_id: mount_expr_id })
 
@@ -365,14 +335,16 @@ export const templates_plugin: LoweringPlugin = {
               columns.push({
                 kind: 'text',
                 expr_id: patch_expr_id,
-                dirty_mask: resolve_column_mask(binding.node.value, binding.node.dirty_mask),
+                dirty_mask: mask,
                 is_root: target_reg === root_reg,
+                external_mask: loop_analysis?.ext_expr_masks.get(expr_node.id) ?? 0
               })
             } else {
               for (const [name, expr_node] of Object.entries(binding.node.dynamic_attributes)) {
                 const mount_expr_id = ctx.program.register_expression(expr_node)
                 const patch_expr_id = rebind_index_expression(expr_node, ctx)
                 const verdict = ctx.verdicts.get(expr_node.id)
+                const mask = loop_analysis?.expr_masks.get(expr_node.id) ?? verdict?.dirty_mask ?? 0
 
                 driver_sp.emit_mount({ op: 'SET_DYN_ATTR', target: target_reg, name, expr_id: mount_expr_id })
 
@@ -381,8 +353,9 @@ export const templates_plugin: LoweringPlugin = {
                   kind: 'attr',
                   attr_name: name,
                   expr_id: patch_expr_id,
-                  dirty_mask: resolve_column_mask(expr_node, verdict?.dirty_mask ?? 0),
+                  dirty_mask: mask,
                   is_root: target_reg === root_reg,
+                  external_mask: loop_analysis?.ext_expr_masks.get(expr_node.id) ?? 0
                 })
               }
 
@@ -404,7 +377,7 @@ export const templates_plugin: LoweringPlugin = {
             }
           }
 
-          driver_sp.set_soa_meta({ root_reg, col_regs, columns, list_events, masks })
+          driver_sp.set_soa_meta({ root_reg, col_regs, columns, list_events, masks, has_external_deps })
 
           ctx.subprogram.emit_mount({
             op: 'MOUNT_FOR',

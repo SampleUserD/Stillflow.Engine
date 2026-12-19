@@ -1,8 +1,7 @@
-import { core, operators, runtime, collections } from "@stillflow/engine"
+import { core, operators, collections } from "@stillflow/engine"
 import { buildData } from "./data"
 
 const { Stillflow, State, Batcher } = core
-const { $, $index, $it } = runtime
 
 type BenchmarkItem = {
   id: number,
@@ -106,10 +105,10 @@ class BenchmarkApplicationController {
     this._view.selection.current_id = id
 
     if (this._view.selection.previous_id !== undefined) {
-      this._view.items.touch(this._view.selection.previous_id)
+      this._view.items.touch_field(this._view.selection.previous_id, 'id')
     }
 
-    this._view.items.touch(id)
+    this._view.items.touch_field(id, 'id')
 
     this._stillflow.commit()
   }
@@ -227,13 +226,13 @@ function BenchmarkApplicationView() {
           </div>
         </div>
       </div>
-      <BenchmarkApplicationTable controller={controller} />
+      <BenchmarkApplicationTable />
       <span aria-hidden="true" class="preloadicon glyphicon glyphicon-remove" />
     </div>
   )
 }
 
-const Fabric = $(<BenchmarkApplicationView controller={controller} />)
+const Fabric = $(<BenchmarkApplicationView />)
 
 const patch = Fabric(document.body)
 

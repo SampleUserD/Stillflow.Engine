@@ -112,7 +112,7 @@ function lookup_helper(name: string, scope: LexicalScope | null): HelperEntry | 
   }
 }
 
-function expand_helper(entry: HelperEntry, substitutions: ReadonlyMap<string, HIRNode>, seen: ReadonlySet<types.Node>, context: Phase0301Context): types.Expression {
+function expand_helper(entry: Pick<HelperEntry, 'node' | 'lexical_scope'>, substitutions: ReadonlyMap<string, HIRNode>, seen: ReadonlySet<types.Node>, context: Phase0301Context): types.Expression {
   const can_cache = substitutions.size === 0
 
   if (can_cache) {
@@ -187,16 +187,27 @@ function expand_helper(entry: HelperEntry, substitutions: ReadonlyMap<string, HI
 }
 
 function resolve_expression_node(node: RawExpressionNode, context: Phase0301Context): RawExpressionNode {
-  if (!context.substitutions.size && !context.lexical_scope) {
-    return node
+  const lexical_scope = context.lexical_scope ?? {
+    parent: null,
+    helpers: new Map(),
+    components: new Map(),
   }
 
-  const opts = { scope: context.lexical_scope, seen: new Set<types.Node>() }
+  const resolved_expr = substitute_babel_expression(
+    node.expression,
+    context.substitutions,
+    context,
+    { scope: lexical_scope, seen: new Set() }
+  )
+
+  // Компилируем вложенные $(...) прямо внутри inline-обработчиков событий и <let>
+  const wrapper = types.expressionStatement(resolved_expr)
+  context.compile(wrapper)
 
   return {
     id: context.ids.next(),
     kind: 'expression',
-    expression: substitute_babel_expression(node.expression, context.substitutions, context, opts)
+    expression: wrapper.expression,
   }
 }
 

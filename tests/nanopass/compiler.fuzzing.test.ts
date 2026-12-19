@@ -37,6 +37,7 @@ function compileSnippet(source: string) {
             targets: {},
             is_root: true,
             append_module() { },
+            patched_roots: new Set()
           })
 
           const cleanMod = compiled.module

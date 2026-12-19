@@ -37,7 +37,11 @@ function compileAndMount(source: string) {
     scope: collected.root_scope,
     imports: new Set(),
     compile() { },
-    uid: 0
+    uid: 0,
+    append_module() { },
+    targets: {},
+    is_root: true,
+    patched_roots: new Set()
   })
 
   const moduleCode = compiled.module.map((s) => generate(s).code).join("\n")

@@ -184,7 +184,7 @@ export function define_target(config: TargetConfig): Target {
         compile: environment.compile,
       })
       const hoisted_root = hoist_pure_closures(inlined_root, desugared.context)
-      const post_analyzed = run_post_analysis([hoisted_root], { ...desugared.context, soa_masks: new Map() })
+      const post_analyzed = run_post_analysis([hoisted_root], { ...desugared.context, soa_masks: new Map(), patched_roots: environment.patched_roots })
 
       // 1. Lowering с поддержкой переключения на другой таргет через <target id="...">
       const program = new ProgramBuilder(desugared.context, desugared.context.desugared_components)
@@ -213,6 +213,7 @@ export function define_target(config: TargetConfig): Target {
         get_target_lower,
         lower_single: root_lower.lower_single,
         lower_many: root_lower.lower_many,
+        patched_roots: environment.patched_roots
       }
 
       root_lower.lower_single(hoisted_root, lower_ctx)
@@ -434,6 +435,7 @@ export function define_target(config: TargetConfig): Target {
 
       if (new_helpers.size > 0) {
         return {
+          tables: post_analyzed,
           module: [
             types.importDeclaration(
               Array.from(new_helpers).map((h) => types.importSpecifier(types.identifier(h), types.identifier(h))),
@@ -446,6 +448,7 @@ export function define_target(config: TargetConfig): Target {
       }
 
       return {
+        tables: post_analyzed,
         module: module_code,
         body: body_code,
       }

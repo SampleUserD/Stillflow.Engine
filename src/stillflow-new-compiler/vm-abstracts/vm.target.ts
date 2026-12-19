@@ -1,3 +1,4 @@
+import type { CompilationTables } from "@/stillflow-new-compiler/00-00-shared"
 import type { VMStillflowOptions } from "@/stillflow-new-compiler/vm-abstracts/vm.options"
 import type { Scope, types } from "@babel/core"
 
@@ -36,6 +37,7 @@ export type Import = {
 }
 
 export interface VMChunk {
+  tables: CompilationTables
   module: types.Statement[],
   body: types.Statement[]
 }
@@ -48,6 +50,7 @@ interface Environment {
   readonly imports: Set<string>
   readonly targets: VMStillflowOptions['targets']
   readonly is_root: boolean
+  readonly patched_roots: Set<string>
 
   append_module(statements: readonly types.Statement[]): void
   compile(root: types.Node): void

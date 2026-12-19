@@ -229,6 +229,10 @@ export interface SoAMaskAnalysis {
   readonly item_trie: BitmaskTrie
   readonly item_masks: Readonly<Record<string, number>>
   readonly expr_masks: ReadonlyMap<NodeId, number>
+
+  readonly item_expr_masks: ReadonlyMap<NodeId, number>
+  readonly ext_expr_masks: ReadonlyMap<NodeId, number>
+  readonly external_mask: number
 }
 
 // [03-00-DESUGARING]
@@ -343,6 +347,7 @@ export interface CompilationTables {
   readonly component_defs: Map<string, ComponentEntry>
   readonly soa_masks: ReadonlyMap<NodeId, SoAMaskAnalysis>
   readonly scope_keys: Map<LexicalScope, string>
+  readonly patched_roots: Set<string>
 }
 
 export interface Phase01Context extends Pick<CompilationTables, 'ids' | 'component_defs' | 'component_scopes' | 'scope_keys' | 'lexical_scope' | 'helpers' | 'components'> {

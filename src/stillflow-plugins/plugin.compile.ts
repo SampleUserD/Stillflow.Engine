@@ -4,6 +4,128 @@ import { CORE_TARGET_ID } from "@/stillflow-new-compiler/vm-abstracts/vm.instruc
 import { Options } from "@/stillflow-new-compiler/vm-abstracts"
 import { HelperEntry, LexicalScope } from "@/stillflow-new-compiler/vm-abstracts/vm.target"
 
+function extract_member_segments(node: types.Node): string[] | null {
+  if (types.isIdentifier(node)) {
+    return [node.name]
+  }
+
+  if (types.isMemberExpression(node) && !node.computed && types.isIdentifier(node.property)) {
+    const base = extract_member_segments(node.object)
+    return base ? [...base, node.property.name] : null
+  }
+
+  return null
+}
+
+export function collect_observe_paths(expr: types.Node, out: string[][]): void {
+  if (types.isAssignmentExpression(expr)) {
+    const path = extract_member_segments(expr.left)
+
+    if (path) {
+      out.push(path)
+    }
+
+    return
+  }
+
+  if (types.isUpdateExpression(expr)) {
+    const path = extract_member_segments(expr.argument)
+
+    if (path) {
+      out.push(path)
+    }
+
+    return
+  }
+
+  if (types.isCallExpression(expr)) {
+    if (types.isIdentifier(expr.callee)) {
+      out.push([expr.callee.name])
+    } else if (types.isMemberExpression(expr.callee)) {
+      // Для data.swap(1, 998) берём корневой объект-владелец ['data']
+      let curr: types.Expression = expr.callee
+
+      while (types.isMemberExpression(curr)) {
+        if (types.isExpression(curr.object)) {
+          curr = curr.object
+        } else {
+          break
+        }
+      }
+
+      if (types.isIdentifier(curr)) {
+        out.push([curr.name])
+      }
+    }
+
+    return
+  }
+
+  if (types.isSequenceExpression(expr)) {
+    for (const sub of expr.expressions) {
+      collect_observe_paths(sub, out)
+    }
+  }
+}
+
+function expand_observe_calls(scope_node: types.Node, target_name: '$self' | '$root', get_mask: (path: string[]) => number): void {
+  traverse(scope_node, {
+    noScope: true,
+    CallExpression(path) {
+      if (!types.isIdentifier(path.node.callee, { name: '$patch' })) {
+        return
+      }
+
+      const args = path.node.arguments
+
+      if (args.length !== 2 || !types.isIdentifier(args[0], { name: target_name })) {
+        return
+      }
+
+      if (!types.isExpression(args[1])) {
+        return
+      }
+
+      const mutated_paths: string[][] = []
+
+      collect_observe_paths(args[1], mutated_paths)
+
+      let combined_mask = 0
+
+      if (mutated_paths.length === 0) {
+        combined_mask = -1
+      } else {
+        for (const segments of mutated_paths) {
+          const bit = get_mask(segments)
+
+          if (bit === -1) {
+            combined_mask = -1
+            break
+          }
+
+          combined_mask |= bit
+        }
+      }
+
+      if (combined_mask === 0) {
+        path.replaceWith(args[1])
+      } else {
+        const mask_arg =
+          combined_mask < 0
+            ? types.unaryExpression('-', types.numericLiteral(Math.abs(combined_mask)))
+            : types.numericLiteral(combined_mask)
+
+        path.replaceWith(
+          types.sequenceExpression([
+            args[1],
+            types.callExpression(types.identifier(target_name), [mask_arg]),
+          ])
+        )
+      }
+    },
+  })
+}
+
 function create_helper_entry(fn_node: types.FunctionExpression | types.ArrowFunctionExpression, lexical_scope: LexicalScope, filename: string): HelperEntry {
   const param_ids = fn_node.params.map((p, idx) =>
     types.isIdentifier(p) ? p.name : `__arg_${idx}`
@@ -118,6 +240,33 @@ export function compile_from(root: types.Node, counter: { uid: number }, { optio
     ])
   }
 
+  const patched_roots = new Set<string>()
+
+  traverse(program_path.node, {
+    noScope: true,
+    CallExpression(path) {
+      if (!types.isIdentifier(path.node.callee, { name: '$patch' })) {
+        return
+      }
+
+      const args = path.node.arguments
+
+      if (args.length !== 2) {
+        return
+      }
+
+      const paths: string[][] = []
+
+      collect_observe_paths(args[1], paths)
+
+      for (const p of paths) {
+        if (p.length > 0) {
+          patched_roots.add(p[0])
+        }
+      }
+    },
+  })
+
   for (const jsx_path of paths.reverse()) {
     try {
       const call_path = jsx_path.parentPath
@@ -138,7 +287,8 @@ export function compile_from(root: types.Node, counter: { uid: number }, { optio
         },
         compile: (root: types.Node) => compile_from(root, counter, { options, filename, components, program_path, imports, is_root: false }),
         uid: counter.uid++,
-        is_root: is_top_level_root
+        is_root: is_top_level_root,
+        patched_roots
       })
 
       if (!types.isCallExpression(call_path.node)) {
@@ -156,6 +306,12 @@ export function compile_from(root: types.Node, counter: { uid: number }, { optio
       }
 
       call_path.replaceWith(functional_module)
+
+      if (is_top_level_root) {
+        expand_observe_calls(program_path.node, '$root', (p) => program.tables.bitmask_trie.get_invalidation_mask(p))
+      }
+
+      expand_observe_calls(functional_module, '$self', (p) => program.tables.bitmask_trie.get_invalidation_mask(p))
     } catch (error) {
       console.error(`[stillflow] Failed to compile JSX in ${filename}: `, error)
     }

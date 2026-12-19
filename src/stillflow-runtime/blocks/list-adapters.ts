@@ -20,10 +20,10 @@ export interface SoaListDriver<T> {
   insert(index: number, item: T, key?: number): Node
   create(item: T, index: number): Node;
   patch(index: number, dirty: number, item: T): void;
-  patch_range(items: T[], dirty: number, start: number, end: number): void
   swap(i: number, j: number): void;
   remove(index: number): void;
   clear(): void;
+  patch_all(dirty: number, source: collections.Flushable<T>): void
 }
 
 export interface ListStorageAdapter<T> {
@@ -134,15 +134,7 @@ class SoaListAdapter<T> implements ListStorageAdapter<T> {
   }
 
   patch_all(dirty: number, source: collections.Flushable<T>): void {
-    const len = this.driver.__roots.length;
-
-    if (len === 0) {
-      return;
-    }
-
-    for (let i = 0; i < len; i++) {
-      this.driver.patch(i, dirty, source.at(i));
-    }
+    this.driver.patch_all?.(dirty, source);
   }
 }
 
@@ -167,14 +159,19 @@ class AosListAdapter<T> implements ListStorageAdapter<T> {
       this.start_marker = document.createComment('');
       target.insertBefore(this.start_marker, before);
     }
+
     return this.start_marker;
   }
 
   private spawn(target: Node, before: Node | null, item: T, index: number): { marker: Comment; patch: ItemPatchFn<T> } {
     this.ensure_start_marker(target, before);
+
     const marker = document.createComment('');
+
     target.insertBefore(marker, before);
+
     const patch = this.factory(target, marker, item, index);
+
     return { marker, patch };
   }
 
@@ -184,19 +181,19 @@ class AosListAdapter<T> implements ListStorageAdapter<T> {
 
   mount_item(target: Node, before: Node | null, item: T, index: number): void {
     const { marker, patch } = this.spawn(target, before, item, index);
+
     this.markers[index] = marker;
     this.patches[index] = patch;
   }
 
   append_item(target: Node, before: Node | null, item: T, index: number): void {
     const { marker, patch } = this.spawn(target, before, item, index);
+
     this.markers.push(marker);
     this.patches.push(patch);
   }
 
   insert_item(parent: Element, before: Node | null, index: number, item: T, key: number): void {
-    // Вставляем строго перед маркером элемента `index` (или перед хвостовым `before`, если вставка в конец)
-    const ref_before = index < this.markers.length ? this.markers[index] : before;
     // Но если index < markers.length, нам нужно встать ПЕРЕД первым узлом строки `index`, т.е. сразу ПОСЛЕ left_bound(index)!
     const actual_before =
       this.markers.length > 0 && index < this.markers.length
@@ -204,21 +201,27 @@ class AosListAdapter<T> implements ListStorageAdapter<T> {
         : before;
 
     const { marker, patch } = this.spawn(parent, actual_before, item, index);
+
     this.markers.splice(index, 0, marker);
     this.patches.splice(index, 0, patch);
   }
 
   patch_at(index: number, key: string, item: T): void {
     const mask = key ? (this.masks[key] ?? 0x7fffffff) : 0x7fffffff;
+
     this.patches[index]?.(mask, item, index);
   }
 
   private move_range(parent: Node, first: Node, last_inclusive: Node, insert_before: Node | null): void {
     let cursor: Node | null = first;
+
     while (cursor !== null) {
       const next = cursor.nextSibling;
+
       parent.insertBefore(cursor, insert_before);
+
       if (cursor === last_inclusive) break;
+
       cursor = next;
     }
   }

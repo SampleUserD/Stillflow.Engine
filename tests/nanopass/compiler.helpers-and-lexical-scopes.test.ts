@@ -38,6 +38,10 @@ function compileAndMount(source: string, extraSetup?: (collected: ReturnType<typ
     imports: new Set(),
     compile: () => { },
     uid: 0,
+    append_module() { },
+    targets: {},
+    is_root: true,
+    patched_roots: new Set()
   })
 
   const moduleCode = compiled.module.map((s) => generate(s).code).join("\n")

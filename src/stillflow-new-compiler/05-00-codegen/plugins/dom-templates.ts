@@ -10,6 +10,8 @@ export interface SoAColumnMeta {
   readonly expr_id: number
   readonly dirty_mask: number
   readonly is_root: boolean
+  readonly item_mask?: number
+  readonly external_mask?: number
 }
 
 export interface SoAListEventMeta {
@@ -50,11 +52,12 @@ function emit_soa_driver(sp: SubProgram, ctx: Omit<CodegenStepCtx, 'sp'>): boole
     return false
   }
 
-  const { root_reg, col_regs, columns, list_events } = sp.soa_meta as {
+  const { root_reg, col_regs, columns, list_events, has_external_deps } = sp.soa_meta as {
     root_reg: number
     col_regs: number[]
     columns: SoAColumnMeta[]
     list_events: SoAListEventMeta[]
+    has_external_deps?: boolean
   }
 
   const non_root_cols = col_regs.map((r, i) => ({ r, i })).filter(({ r }) => r !== root_reg)
@@ -139,21 +142,32 @@ function emit_soa_driver(sp: SubProgram, ctx: Omit<CodegenStepCtx, 'sp'>): boole
             m.line(`${arr}.splice(i, 1);`)
           }
         })
-        .method('patch_range', ['items', '_dirty', 'start', 'end'], (m) => {
-          columns.forEach((col, idx) => {
-            m.guarded_if('_dirty', col.dirty_mask ?? -1, (b) => {
-              b.for_range('$i', 'start', 'end', (loop) => {
-                loop.declaration('const', [['$it', 'items[$i]']])
-                emit_column_update(loop, col, idx)
-              })
-            })
-          })
-        })
         .method('clear', [], (m) => {
           for (const arr of all_arrays) {
             m.line(`${arr}.length = 0;`)
           }
         })
+
+      if (has_external_deps) {
+        object.method('patch_all', ['_dirty', 'source'], (m) => {
+          m.declaration('const', [['len', '__roots.length']])
+          m.if('len === 0', (b) => b.line('return;'))
+          columns.forEach((col, idx) => {
+            const mask = col.external_mask ?? 0
+
+            if (mask === 0) {
+              return
+            }
+
+            m.guarded_if('_dirty', mask, (b) => {
+              b.for_range('$i', '0', 'len', (loop) => {
+                loop.declaration('const', [['$it', 'source.at($i)']])
+                emit_column_update(loop, col, idx)
+              })
+            })
+          })
+        })
+      }
     }, 'return ')
   }, ')();')
 
