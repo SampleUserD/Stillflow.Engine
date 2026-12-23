@@ -5,7 +5,7 @@ const plugins = collections.Flushable.fenwick<any>(16)
 let value = 0
 
 function add(title: number) {
-  return $(<div>Hello {title}!</div>)
+  return $(<div>{`Hello, ${title}!`}</div>)
 }
 
 plugins.add({ node: add(0), condition: (value: number) => value > 0 })
@@ -18,16 +18,12 @@ function PluginView() {
   function oninput(event: Event) {
     const target = event.target as HTMLInputElement
 
-    value = parseInt(target.value)
-
-    console.log(value)
-
-    patch()
+    $patch($root, value = parseInt(target.value))
   }
 
   return (
     <div id="container">
-      <input type="range" oninput={oninput} />
+      <input type="range" value={value.toString()} oninput={oninput} />
       <for select={plugins}>
         <if when={$it.condition(value)}>
           <mount it={$it.node} />
@@ -40,3 +36,5 @@ function PluginView() {
 const Fabric = $(<PluginView />)
 
 const patch = Fabric(document.body)
+
+patch()

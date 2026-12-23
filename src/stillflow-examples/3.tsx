@@ -29,16 +29,12 @@ function TreeNode(node) {
   )
 }
 
-function App() {
-  return $(
-    <ul class="root-tree">
-      <TreeNode node={state.tree} />
-    </ul>
-  );
-}
+const Fabric = $(
+  <ul class="root-tree">
+    <TreeNode node={state.tree} />
+  </ul>
+)
 
-const Fabric = App()(document.body)
+Fabric(document.body)
 
-state.tree.children.at(0).children.mutate_field(0, 'title', () => 'Leaf 1.1 Updated!')
-
-Fabric()
+$patch($root, state.tree.children.at(0).children.mutate_field(0, 'title', () => 'Leaf 1.1 Updated!'))

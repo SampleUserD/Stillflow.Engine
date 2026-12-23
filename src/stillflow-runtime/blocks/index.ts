@@ -10,6 +10,8 @@ export { __mount_if, __patch_if, __mount_if_exclusive, __patch_if_exclusive, __u
 
 export { __delegate, __delegate_list } from './events'
 
+export { __mount_dyn, __mount_dyn_excl, __patch_dyn, __patch_dyn_excl } from '@/stillflow-runtime/blocks/mount-and-patch-components'
+
 export type {
   ItemFactory,
   SoaListDriver,

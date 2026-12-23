@@ -12,7 +12,7 @@ const imports = has_built_plugin
   ? [(await import(pathToFileURL(plugin_path).href)), (await import(pathToFileURL(vms_path).href))]
   : []
 const plugins = has_built_plugin
-  ? [imports[0].stillflow_plugin({ targets: { 0: imports[1].dom, dom: imports[1].dom, canvas: imports[1].canvas } })]
+  ? [imports[0].stillflow_plugin({ default_target: imports[1].dom, targets: { dom: imports[1].dom, canvas: {} } })]
   : []
 
 export default defineConfig(({ mode }) => {
@@ -48,8 +48,7 @@ export default defineConfig(({ mode }) => {
           formats: ['es', 'cjs']
         },
         rollupOptions: {
-          // ВАЖНО: вынеси все зависимости, которые не должны попасть в бандл
-          external: ['vite', '@babel/core', 'fs', 'path'],
+          external: ['vite', '@babel/core', 'fs', 'path', 'node:fs', 'node:path', 'node:module'],
         }
       }
     }

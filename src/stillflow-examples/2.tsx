@@ -27,6 +27,6 @@ export function LetTestView(t: number) {
   )
 }
 
-const patch = $(<LetTestView t={10} />)(document.body)
+const Fabric = $(<LetTestView t={10} />)
 
-patch()
+Fabric(document.body)

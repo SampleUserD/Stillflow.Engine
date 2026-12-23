@@ -32,4 +32,6 @@ function Card(title: string, subheader: any) {
   )
 }
 
-const App = $(<Card title="Hello, viewers!" subheader={<h2>Hello!</h2>} />)(document.body)
+const App = $(<Card title="Hello, viewers!" subheader={<h2>Hello!</h2>} />)
+
+App(document.body)

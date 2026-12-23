@@ -18,15 +18,11 @@ function create_counter() {
   )
 
   function increment() {
-    counter++
-
-    $self()
+    $patch($self, counter++)
   }
 
   function decrement() {
-    counter--
-
-    $self()
+    $patch($self, counter--)
   }
 
   plugins.add(Counter)
@@ -54,12 +50,10 @@ function oninput(event: Event) {
 }
 
 function onclick() {
-  create(type)
-
-  $self()
+  $patch($self, create(type))
 }
 
-$(
+const Fabric = $(
   <div>
     <select oninput={oninput}>
       <option value="header">Header</option>
@@ -74,4 +68,6 @@ $(
       </for>
     </div>
   </div>
-)(document.body)
+)
+
+Fabric(document.body)

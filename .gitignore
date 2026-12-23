@@ -3,6 +3,7 @@ dist/
 output/
 node_modules/
 css/
+.vscode
 *.css
 *.html
 *.txt

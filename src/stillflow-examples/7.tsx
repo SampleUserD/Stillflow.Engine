@@ -10,7 +10,7 @@ function TreeNode(depth: number) {
         <Button text="Last!" />
       </if>
       <else>
-        <div>Hello {depth}! Hello {depth}! Hello {depth}!</div>
+        <div>{`Hello ${depth}! Hello ${depth}! Hello ${depth}!`}</div>
         <LetTestView t={1} />
         <TreeNode depth={depth + 1} />
       </else>

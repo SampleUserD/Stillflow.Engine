@@ -355,4 +355,5 @@ const EditorApp = () => (
   </div>
 )
 
-$(<EditorApp />)(document.body)
+const Fabric = $(<EditorApp />)
+const patch = Fabric(document.body)

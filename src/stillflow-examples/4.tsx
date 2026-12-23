@@ -1,4 +1,4 @@
-import { runtime, collections } from '@stillflow/engine'
+import { collections } from '@stillflow/engine'
 
 interface TreeNode {
   id: string
@@ -59,15 +59,15 @@ roots.attach([
   },
 ])
 
-const patch = $(
+const Fabric = $(
   <ul id="tree">
     <for select={roots}>
       <TreeBranch node={$it} depth={0} />
     </for>
   </ul>
-)(document.body)
+)
 
-patch()
+Fabric(document.body)
 
 roots.clear()
 
@@ -88,3 +88,4 @@ roots.attach([
   },
 ])
 
+$patch($root, roots)

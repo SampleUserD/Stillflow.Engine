@@ -17,7 +17,11 @@ export {
   __patch_for,
   __patch_for_exclusive,
   __patch_if,
-  __unmount_if
+  __unmount_if,
+  __mount_dyn,
+  __mount_dyn_excl,
+  __patch_dyn,
+  __patch_dyn_excl
 } from '@/stillflow-runtime/blocks'
 
 export { operators, collections, runtime, core, serializator }

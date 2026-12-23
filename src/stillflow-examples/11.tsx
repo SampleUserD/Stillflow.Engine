@@ -17,12 +17,20 @@ function create_simple() {
   )
 }
 
-$(
+function change() {
+  variable_1++
+
+  $root()
+}
+
+const Fabric = $(
   <let fabric={create_simple()}>
-    <div onclick={() => $patch($root, variable_1++)}>
+    <div onclick={change}>
       {variable_1}
       {variable_2}
       <mount it={fabric} />
     </div>
   </let>
-)(document.body)
+)
+
+Fabric(document.body)
